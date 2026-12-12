@@ -8,6 +8,7 @@ import * as http from 'node:http'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
+import { EventEmitter } from 'node:events'
 import { Readable, Writable } from 'node:stream'
 import {
   handleConcatenate,
@@ -73,6 +74,16 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       await expect(parseJSONBody(readable, 50)).rejects.toThrow(
         'Payload Too Large'
       )
+    })
+
+    it('parses string chunks in addition to Buffer chunks', async () => {
+      const readable = Readable.from([
+        '{"hello":',
+        '"world"}',
+      ]) as unknown as http.IncomingMessage
+
+      const result = await parseJSONBody<{ hello: string }>(readable)
+      expect(result).toEqual({ hello: 'world' })
     })
   })
 
@@ -325,6 +336,281 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
 
       expect(status).toBe(500)
       expect(JSON.parse(body).error).toContain('ENOENT')
+    })
+
+    it('blocks execution when client token header is missing', async () => {
+      const req = {
+        headers: {},
+      } as unknown as http.IncomingMessage
+
+      let responseStatus = 0
+      let responseBody = ''
+      const res = {
+        writeHead: vi.fn((status: number) => {
+          responseStatus = status
+        }),
+        end: vi.fn((data: string) => {
+          responseBody = data
+        }),
+      } as unknown as http.ServerResponse
+
+      await handleConcatenate(req, res, 'expected-token-xyz', tmpDir)
+
+      expect(responseStatus).toBe(403)
+      expect(JSON.parse(responseBody).error).toBe(
+        'Zero-Trust Perimeter Violation'
+      )
+    })
+
+    it('rejects symbolic link root execution directory with SecurityViolation', async () => {
+      const symlinkPath = path.join(
+        os.tmpdir(),
+        `kel-ctrl-symlink-${Date.now()}`
+      )
+      try {
+        fs.symlinkSync(
+          tmpDir,
+          symlinkPath,
+          process.platform === 'win32' ? 'junction' : 'dir'
+        )
+      } catch {
+        return
+      }
+
+      const req = Readable.from([
+        Buffer.from(JSON.stringify({ outputFormat: 'markdown' })),
+      ]) as unknown as http.IncomingMessage
+      ;(req as unknown as { headers: Record<string, string> }).headers = {}
+
+      let status = 0
+      let body = ''
+      const res = {
+        headersSent: false,
+        writeHead: vi.fn((code: number) => {
+          status = code
+        }),
+        end: vi.fn((data: string) => {
+          body = data
+        }),
+      } as unknown as http.ServerResponse
+
+      try {
+        await handleConcatenate(req, res, undefined, symlinkPath)
+        expect(status).toBe(500)
+        expect(JSON.parse(body).error).toContain('Security Violation')
+      } finally {
+        if (fs.existsSync(symlinkPath)) {
+          fs.unlinkSync(symlinkPath)
+        }
+      }
+    })
+
+    it('reads local VFS targets, skips missing/directory entries, and blocks nested path traversal', async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, 'real.ts'),
+        'export const realFile = 1;\n'
+      )
+      fs.mkdirSync(path.join(tmpDir, 'subdir'), { recursive: true })
+
+      const payload = {
+        targets: [
+          'real.ts',
+          'subdir',
+          'does-not-exist.ts',
+          'sub/../../../outside.txt',
+        ],
+      }
+
+      const req = Readable.from([
+        Buffer.from(JSON.stringify(payload)),
+      ]) as unknown as http.IncomingMessage
+      ;(req as unknown as { headers: Record<string, string> }).headers = {}
+
+      const chunks: Buffer[] = []
+      const res = new Writable({
+        write(chunk, _encoding, callback) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+          callback()
+        },
+      }) as unknown as http.ServerResponse
+      res.setHeader = vi.fn()
+      res.writeHead = vi.fn() as unknown as typeof res.writeHead
+
+      const finished = new Promise<void>((resolve) => {
+        res.on('finish', () => resolve())
+      })
+
+      await handleConcatenate(req, res, undefined, tmpDir)
+      await finished
+
+      const output = Buffer.concat(chunks).toString('utf-8')
+      expect(output).toContain('real.ts')
+      expect(output).toContain('export const realFile = 1;')
+      expect(output).not.toContain('outside.txt')
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[SECURITY] Path traversal blocked')
+      )
+    })
+
+    it('destroys nodeReadable stream on premature client close before writableEnded', async () => {
+      const destroySpy = vi.fn()
+      const slowStream = new Readable({
+        read() {
+          // Keep stream open until destroyed
+        },
+      })
+      const originalDestroy = slowStream.destroy.bind(slowStream)
+      slowStream.destroy = ((err?: Error) => {
+        destroySpy()
+        return originalDestroy(err)
+      }) as typeof slowStream.destroy
+
+      vi.spyOn(Readable, 'fromWeb').mockReturnValueOnce(slowStream)
+
+      const req = Readable.from([
+        Buffer.from(
+          JSON.stringify({
+            targets: [{ path: 'a.ts', content: 'const a = 1;' }],
+          })
+        ),
+      ]) as unknown as http.IncomingMessage
+      ;(req as unknown as { headers: Record<string, string> }).headers = {}
+
+      const resEmitter = new EventEmitter()
+      const res = Object.assign(resEmitter, {
+        statusCode: 200,
+        headersSent: false,
+        writableEnded: false,
+        setHeader: vi.fn(),
+        writeHead: vi.fn(),
+        write: vi.fn(() => true),
+        end: vi.fn(),
+        destroy: vi.fn(),
+      }) as unknown as http.ServerResponse
+
+      await handleConcatenate(req, res, undefined, tmpDir)
+      resEmitter.emit('close')
+
+      expect(destroySpy).toHaveBeenCalled()
+    })
+
+    it('returns 500 JSON when nodeReadable emits error before headersSent', async () => {
+      const failingStream = new Readable({
+        read() {},
+      })
+      vi.spyOn(Readable, 'fromWeb').mockReturnValueOnce(failingStream)
+
+      const req = Readable.from([
+        Buffer.from(
+          JSON.stringify({
+            targets: [{ path: 'a.ts', content: 'const a = 1;' }],
+          })
+        ),
+      ]) as unknown as http.IncomingMessage
+      ;(req as unknown as { headers: Record<string, string> }).headers = {}
+
+      let status = 0
+      let body = ''
+      const resEmitter = new EventEmitter()
+      const res = Object.assign(resEmitter, {
+        statusCode: 200,
+        headersSent: false,
+        writableEnded: false,
+        setHeader: vi.fn(),
+        writeHead: vi.fn((code: number) => {
+          status = code
+        }),
+        write: vi.fn(() => true),
+        end: vi.fn((data?: string) => {
+          if (data) body = data
+        }),
+        destroy: vi.fn(),
+      }) as unknown as http.ServerResponse
+
+      await handleConcatenate(req, res, undefined, tmpDir)
+      failingStream.emit('error', new Error('Simulated upstream stream fault'))
+
+      expect(status).toBe(500)
+      expect(JSON.parse(body).error).toBe('Simulated upstream stream fault')
+    })
+
+    it('destroys response when nodeReadable emits error after headersSent', async () => {
+      const failingStream = new Readable({
+        read() {},
+      })
+      vi.spyOn(Readable, 'fromWeb').mockReturnValueOnce(failingStream)
+
+      const req = Readable.from([
+        Buffer.from(
+          JSON.stringify({
+            targets: [{ path: 'a.ts', content: 'const a = 1;' }],
+          })
+        ),
+      ]) as unknown as http.IncomingMessage
+      ;(req as unknown as { headers: Record<string, string> }).headers = {}
+
+      const destroySpy = vi.fn()
+      const resEmitter = new EventEmitter()
+      const res = Object.assign(resEmitter, {
+        statusCode: 200,
+        headersSent: true,
+        writableEnded: false,
+        setHeader: vi.fn(),
+        writeHead: vi.fn(),
+        write: vi.fn(() => true),
+        end: vi.fn(),
+        destroy: destroySpy,
+      }) as unknown as http.ServerResponse
+
+      await handleConcatenate(req, res, undefined, tmpDir)
+      const streamErr = new Error('Mid-stream socket failure')
+      failingStream.emit('error', streamErr)
+
+      expect(destroySpy).toHaveBeenCalledWith(streamErr)
+    })
+
+    it('destroys response in catch block when headersSent is already true and maps message-based 413 status', async () => {
+      // 1. headersSent = true in catch block -> res.destroy(err)
+      const req1 = Readable.from([
+        Buffer.from('invalid-json'),
+      ]) as unknown as http.IncomingMessage
+      ;(req1 as unknown as { headers: Record<string, string> }).headers = {}
+
+      const destroySpy = vi.fn()
+      const res1 = {
+        headersSent: true,
+        writeHead: vi.fn(),
+        end: vi.fn(),
+        destroy: destroySpy,
+      } as unknown as http.ServerResponse
+
+      await handleConcatenate(req1, res1, undefined, tmpDir)
+      expect(destroySpy).toHaveBeenCalled()
+
+      // 2. Fallback message-based 413 mapping when err.statusCode is undefined
+      const failingReq = new Readable({
+        read() {
+          this.destroy(new Error('Payload Too Large'))
+        },
+      }) as unknown as http.IncomingMessage
+      ;(failingReq as unknown as { headers: Record<string, string> }).headers =
+        {}
+
+      let status2 = 0
+      let body2 = ''
+      const res2 = {
+        headersSent: false,
+        writeHead: vi.fn((code: number) => {
+          status2 = code
+        }),
+        end: vi.fn((data: string) => {
+          body2 = data
+        }),
+      } as unknown as http.ServerResponse
+
+      await handleConcatenate(failingReq, res2, undefined, tmpDir)
+      expect(status2).toBe(413)
+      expect(JSON.parse(body2).error).toBe('Payload Too Large')
     })
   })
 })

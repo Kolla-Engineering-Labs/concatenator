@@ -704,4 +704,323 @@ describe('Node 22 Execution Boundary API Server', () => {
       prepareSpy.mockRestore()
     }
   })
+
+  it('handles LifecycleManager error during POST /api/shutdown and invokes process.exit(1)', async () => {
+    const lifecycle = LifecycleManager.getInstance()
+    const prepareSpy = vi
+      .spyOn(lifecycle, 'prepareShutdown')
+      .mockRejectedValueOnce(new Error('Shutdown cleanup failure'))
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never)
+
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/shutdown`, {
+        method: 'POST',
+        headers: { 'x-concatenator-token': testToken },
+      })
+
+      expect(res.status).toBe(200)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(exitSpy).toHaveBeenCalledWith(1)
+    } finally {
+      prepareSpy.mockRestore()
+    }
+  })
+
+  it('enforces production rate limiting on POST /api/concatenate and GET /api/ignore-list', async () => {
+    const prevNodeEnv = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    process.env.RATE_LIMIT_MAX_OVERRIDE = '1'
+
+    const prodServer = await startServer(0, testToken, tmpDir, uiOrigin)
+    const prodPort = (prodServer.address() as AddressInfo).port
+
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'x-concatenator-token': testToken,
+      }
+
+      // 1. POST /api/concatenate rate limit
+      const concatRes1 = await fetch(
+        `http://127.0.0.1:${prodPort}/api/concatenate`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            targets: [{ path: 'a.ts', content: 'export const a = 1;' }],
+          }),
+        }
+      )
+      expect(concatRes1.status).toBe(200)
+      await concatRes1.text()
+
+      const concatRes2 = await fetch(
+        `http://127.0.0.1:${prodPort}/api/concatenate`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            targets: [{ path: 'a.ts', content: 'export const a = 1;' }],
+          }),
+        }
+      )
+      expect(concatRes2.status).toBe(429)
+      const concatErr = await concatRes2.json()
+      expect(concatErr.error).toContain('Rate limit exceeded')
+
+      // 2. GET /api/ignore-list rate limit
+      const ignoreRes1 = await fetch(
+        `http://127.0.0.1:${prodPort}/api/ignore-list?workerId=994`,
+        {
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(ignoreRes1.status).toBe(200)
+      expect(ignoreRes1.headers.get('ratelimit-limit')).toBe('1')
+
+      const ignoreRes2 = await fetch(
+        `http://127.0.0.1:${prodPort}/api/ignore-list?workerId=994`,
+        {
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(ignoreRes2.status).toBe(429)
+      expect(ignoreRes2.headers.get('ratelimit-limit')).toBe('1')
+      const ignoreErr = await ignoreRes2.json()
+      expect(ignoreErr.error).toBe('Rate limit exceeded.')
+    } finally {
+      prodServer.close()
+      delete process.env.RATE_LIMIT_MAX_OVERRIDE
+      if (prevNodeEnv !== undefined) {
+        process.env.NODE_ENV = prevNodeEnv
+      } else {
+        delete process.env.NODE_ENV
+      }
+    }
+  })
+
+  it('rejects malformed JSON, non-string patterns, and invalid body workerId on POST /api/ignore-list', async () => {
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'x-concatenator-token': testToken,
+    }
+
+    // 1. Malformed JSON body
+    const badJsonRes = await fetch(`http://127.0.0.1:${port}/api/ignore-list`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: '{ invalid json',
+    })
+    expect(badJsonRes.status).toBe(400)
+    expect((await badJsonRes.json()).error).toBe(
+      'Bad Request: Invalid payload structure'
+    )
+
+    // 2. Non-string element in patterns array
+    const badPatternsRes = await fetch(
+      `http://127.0.0.1:${port}/api/ignore-list`,
+      {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ patterns: ['valid', 42] }),
+      }
+    )
+    expect(badPatternsRes.status).toBe(400)
+    expect((await badPatternsRes.json()).error).toBe(
+      'Bad Request: Invalid payload structure'
+    )
+
+    // 3. Non-string workerId in body
+    const nonStringWorkerRes = await fetch(
+      `http://127.0.0.1:${port}/api/ignore-list`,
+      {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ workerId: 12345, patterns: ['*.log'] }),
+      }
+    )
+    expect(nonStringWorkerRes.status).toBe(400)
+    expect((await nonStringWorkerRes.json()).error).toBe(
+      'Bad Request: Invalid payload structure'
+    )
+
+    // 4. Invalid non-numeric workerId string in body
+    const invalidWorkerStrRes = await fetch(
+      `http://127.0.0.1:${port}/api/ignore-list`,
+      {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ workerId: 'not-a-number', patterns: ['*.log'] }),
+      }
+    )
+    expect(invalidWorkerStrRes.status).toBe(400)
+    expect((await invalidWorkerStrRes.json()).error).toBe(
+      'Bad Request: Invalid workerId'
+    )
+  })
+
+  it('rejects DELETE /api/ignore-list on default ignore file and treats missing worker file ENOENT as no-op', async () => {
+    const prevCustomPath = process.env.CONCATENATE_IGNORE_FILE_PATH
+    delete process.env.CONCATENATE_IGNORE_FILE_PATH
+
+    try {
+      // 1. Attempt to delete default ignore file (no workerId) -> 400
+      const defaultDelRes = await fetch(
+        `http://127.0.0.1:${port}/api/ignore-list`,
+        {
+          method: 'DELETE',
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(defaultDelRes.status).toBe(400)
+      expect((await defaultDelRes.json()).error).toBe(
+        'Cannot delete default ignore file'
+      )
+
+      // 2. Delete non-existent worker ignore file -> 200 (ENOENT swallowed)
+      const missingWorkerDelRes = await fetch(
+        `http://127.0.0.1:${port}/api/ignore-list?workerId=987654`,
+        {
+          method: 'DELETE',
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(missingWorkerDelRes.status).toBe(200)
+      expect((await missingWorkerDelRes.json()).success).toBe(true)
+    } finally {
+      if (prevCustomPath !== undefined) {
+        process.env.CONCATENATE_IGNORE_FILE_PATH = prevCustomPath
+      }
+    }
+  })
+
+  it('rejects non-numeric workerId with 400 on GET /api/vfs and absolute path escape with 403 on GET /api/vfs/file', async () => {
+    process.env.VFS_PATH = tmpDir
+    try {
+      // 1. Non-numeric workerId without ".." passes raw socket filter and fails getIgnoreFilePath -> 400
+      const badWorkerRes = await fetch(
+        `http://127.0.0.1:${port}/api/vfs?workerId=invalid-worker-abc`,
+        {
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(badWorkerRes.status).toBe(400)
+      expect((await badWorkerRes.json()).error).toBe(
+        'Bad Request: Invalid workerId'
+      )
+
+      // 2. Absolute path outside VFS_PATH without ".." triggers /api/vfs/file boundary check -> 403
+      const outsidePath = path.resolve(os.tmpdir(), 'outside-vfs-target.txt')
+      const escapeRes = await fetch(
+        `http://127.0.0.1:${port}/api/vfs/file?path=${encodeURIComponent(outsidePath)}`,
+        {
+          headers: { 'x-concatenator-token': testToken },
+        }
+      )
+      expect(escapeRes.status).toBe(403)
+      expect((await escapeRes.json()).error).toBe(
+        'Forbidden: Path Traversal Detected'
+      )
+    } finally {
+      delete process.env.VFS_PATH
+    }
+  })
+
+  it('serves static dist assets, unknown MIME types, and SPA index.html fallback when dist exists', async () => {
+    const mockDist = path.join(tmpDir, 'dist')
+    fs.mkdirSync(mockDist, { recursive: true })
+    fs.writeFileSync(path.join(mockDist, 'index.html'), '<html>SPA Root</html>')
+    fs.writeFileSync(path.join(mockDist, 'app.js'), 'console.log("app");')
+    fs.writeFileSync(path.join(mockDist, 'blob.custombin'), 'RAW_BYTES')
+
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(tmpDir)
+    const staticServer = await startServer(0, testToken, tmpDir, uiOrigin)
+    const staticPort = (staticServer.address() as AddressInfo).port
+
+    try {
+      // 1. Known MIME asset (.js)
+      const jsRes = await fetch(`http://127.0.0.1:${staticPort}/app.js`)
+      expect(jsRes.status).toBe(200)
+      expect(jsRes.headers.get('Content-Type')).toBe(
+        'application/javascript; charset=utf-8'
+      )
+      expect(await jsRes.text()).toContain('console.log("app");')
+
+      // 2. Unknown extension fallback (application/octet-stream)
+      const binRes = await fetch(
+        `http://127.0.0.1:${staticPort}/blob.custombin`
+      )
+      expect(binRes.status).toBe(200)
+      expect(binRes.headers.get('Content-Type')).toBe(
+        'application/octet-stream'
+      )
+      expect(await binRes.text()).toBe('RAW_BYTES')
+
+      // 3. SPA fallback to index.html for unknown client-side routes
+      const spaRes = await fetch(
+        `http://127.0.0.1:${staticPort}/workbench/session/123`
+      )
+      expect(spaRes.status).toBe(200)
+      expect(spaRes.headers.get('Content-Type')).toBe(
+        'text/html; charset=utf-8'
+      )
+      expect(await spaRes.text()).toContain('SPA Root')
+    } finally {
+      staticServer.close()
+      cwdSpy.mockRestore()
+    }
+  })
+
+  it('handles unbuilt frontend fallbacks, missing package.json/gitignore defaults, and unprotected mode without token', async () => {
+    const prevKelToken = process.env.KEL_TEST_TOKEN
+    const prevApiToken = process.env.CONCATENATOR_API_TOKEN
+    delete process.env.KEL_TEST_TOKEN
+    delete process.env.CONCATENATOR_API_TOKEN
+
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(tmpDir)
+    const bareServer = await startServer(0, undefined, tmpDir, uiOrigin)
+    const barePort = (bareServer.address() as AddressInfo).port
+
+    try {
+      // 1. Root route without dist returns 404 Frontend UI not built
+      const rootRes = await fetch(`http://127.0.0.1:${barePort}/`)
+      expect(rootRes.status).toBe(404)
+      expect((await rootRes.json()).error).toBe(
+        'Frontend UI not built. API is active.'
+      )
+
+      // 2. Non-root non-API route without dist returns 404 Not Found
+      const notFoundRes = await fetch(`http://127.0.0.1:${barePort}/missing`)
+      expect(notFoundRes.status).toBe(404)
+      expect((await notFoundRes.json()).error).toBe('Not Found')
+
+      // 3. Health reports default 0.0.0 version when package.json is missing
+      const healthRes = await fetch(`http://127.0.0.1:${barePort}/api/health`)
+      expect(healthRes.status).toBe(200)
+      expect((await healthRes.json()).version).toBe('0.0.0')
+
+      // 4. Unprotected /api/ignore-list falls back to DEFAULT_IGNORE_LIST when .gitignore is absent
+      const ignoreRes = await fetch(
+        `http://127.0.0.1:${barePort}/api/ignore-list`
+      )
+      expect(ignoreRes.status).toBe(200)
+      const list = await ignoreRes.json()
+      expect(Array.isArray(list)).toBe(true)
+      expect(list.length).toBeGreaterThan(0)
+    } finally {
+      bareServer.close()
+      cwdSpy.mockRestore()
+      if (prevKelToken !== undefined) process.env.KEL_TEST_TOKEN = prevKelToken
+      if (prevApiToken !== undefined)
+        process.env.CONCATENATOR_API_TOKEN = prevApiToken
+    }
+  })
+
+  it('rejects startServer promise when target port is already in use (EADDRINUSE)', async () => {
+    await expect(
+      startServer(port, testToken, tmpDir, uiOrigin)
+    ).rejects.toThrow()
+  })
 })
