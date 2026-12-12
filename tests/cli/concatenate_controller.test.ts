@@ -8,7 +8,7 @@ import * as http from 'node:http'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
-import { Readable } from 'node:stream'
+import { Readable, Writable } from 'node:stream'
 import {
   handleConcatenate,
   parseJSONBody,
@@ -273,6 +273,58 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
 
       expect(status).toBe(400)
       expect(JSON.parse(body).error).toBe('Invalid JSON Payload')
+    })
+
+    it('returns 500 when filesystem boundary check encounters unexpected system fault', async () => {
+      const req = Readable.from([
+        Buffer.from(JSON.stringify({ targets: ['some-file.ts'] })),
+      ]) as unknown as http.IncomingMessage
+      ;(req as any).headers = {}
+
+      let status = 0
+      let body = ''
+
+      // ── Synthetic Socket Upcast ──
+      const res = new Writable({
+        write(chunk, encoding, callback) {
+          body += chunk.toString()
+          callback()
+        },
+      }) as unknown as http.ServerResponse
+
+      // ── Compiler Override ──
+      // Bypass strict readonly/overload signatures for the synthetic socket
+      Object.defineProperty(res, 'headersSent', {
+        value: false,
+        writable: true,
+      })
+
+      // Trap direct assignments to res.statusCode
+      Object.defineProperty(res, 'statusCode', {
+        set(code: number) {
+          status = code
+        },
+        get() {
+          return status
+        },
+      })
+
+      res.writeHead = vi.fn((code: number) => {
+        status = code
+      }) as any
+      res.setHeader = vi.fn() // Explicitly mock the missing header function
+      res.end = vi.fn((data?: string) => {
+        if (data) body += data
+      }) as any
+
+      // ── Physical OS Fault Injection ──
+      // Provoke kernel-level ENOENT during pre-flight fs.lstatSync(targetDir)
+      const missingDir = path.join(tmpDir, 'non-existent-boundary-fault')
+
+      await handleConcatenate(req, res, undefined, missingDir)
+
+      expect(status).toBe(500)
+      expect(JSON.parse(body).error).toContain('ENOENT')
     })
   })
 })

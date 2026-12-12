@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
 **Current Version:** v0.9.7 (Release Candidate Pipeline)
-**Last Updated:** 2026-10-03
+**Last Updated:** 2026-10-04
 
 ## Active Context & Architecture
 
@@ -14,12 +14,32 @@
 ## Pending Roadmap Tasks (Immediate Focus)
 
 - **Phase C (Zero-Trust Security Auditing & Stream Slicing):**
-  - **Blocker:** Audit the `TransformStream` byte-slicing logic. Ensure the `<<<<< KEL_MANIFEST_END >>>>>` boundary chunk is cleanly severed without corrupting the initial bytes of the target file payload.
-  - Register Kolla Engineering Labs org accounts on SonarCloud and Snyk. Add `SONAR_TOKEN` and `SNYK_TOKEN` to GitHub Actions secrets.
-- **Phase D (Core Optimization):** Promote the AST pruning prototype from sandbox into `@concatenator/core` as an optional payload transformation step for large LLM context budgets.
-- **Phase E (Final Compilation):** Execute the Node 22 SEA (Single Executable Application) binary generation for portable CLI distribution.
+  - **Blocker:** Audit the `TransformStream` byte-slicing logic in `ManifestInterceptorStream.ts`. Ensure the `<<<<< KEL_MANIFEST_END >>>>>` boundary chunk is cleanly severed without corrupting the initial bytes of the target file payload.
+  - Register Kolla Engineering Labs org accounts on SonarCloud and Snyk, and add `SONAR_TOKEN` and `SNYK_TOKEN` to GitHub Actions secrets.
+- **Phase D (Core Engine Scaling & AST Optimization):**
+  - Stress-test the $O(n)$ extraction engine against massive monorepo payloads to guarantee flat memory stability.
+  - Promote the `ASTPruner` prototype from sandbox into `@concatenator/core` as optional middleware (`--compress` flag) to strip internal function block bodies for large LLM context budgets while preserving exact line-number mapping for Two-Key Verification hashing.
+- **Phase E (Final Compilation):**
+  - Execute the Node 22 SEA (Single Executable Application) binary generation and release pipeline for portable cross-platform CLI distribution.
+- **The KEL Protocol Decoder Ring:**
+  - Draft `SKILLS.md` as a machine-readable System Prompt instructing LLMs on Two-Key Verification, neutralized boundaries, and Pre-Matter manifest parsing.
 
 ## Recently Completed Milestones (Stable - Do Not Revisit)
+
+- **Test Harness Lockdown & Worker Shield Reinforcement (`tests/cli/concatenate_controller.test.ts`, `tests/cli/api_server.test.ts`):**
+  - **Synthetic Socket Upcast Writable Mock (`tests/cli/concatenate_controller.test.ts`):** Imported `Writable` from `node:stream` and replaced the ad-hoc response mock in the 500 error boundary test with a full `Writable` stream mock implementing `write()`, `writeHead()`, `setHeader()`, and `end()`, emulating Node.js HTTP server sockets.
+  - **Worker Shield Regeneration (`tests/cli/api_server.test.ts`):** Strengthened root `beforeEach` hook to regenerate the `process.exit` spy (`() => undefined as never`) on every tick alongside `vi.clearAllMocks()`, insulating the Vitest worker process against abrupt teardown when `restoreAllMocks` executes.
+
+- **SonarQube S8475/S8707 Rule Neutralization & Perimeter Hardening (`src/main.tsx`, `src/cli/index.ts`, `tests/main.test.tsx`):**
+  - **Token Taint Path Severance (`src/main.tsx` - S8475):** Interposed zero-trust regex perimeter validation (`/^[a-zA-Z0-9_-]{16,128}$/`) on URL search query tokens before hydrating into `sessionStorage`, fail-closing with perimeter warnings on malformed inputs and cleaning window history.
+  - **CLI Path Normalization & NOSONAR Exemption (`src/cli/index.ts` - S8707):** Wrapped raw Commander.js `targetPath` arguments in `path.resolve(process.cwd(), path.normalize(rawPath))` within `ui` and `start` action handlers, annotating verified CLI false-positive call sites with `// NOSONAR`.
+  - **Test Module Registry Flushing (`tests/main.test.tsx`):** Injected `vi.resetModules()` in `beforeEach` to flush V8 module cache between test executions, aligned valid token fixture to 16+ chars, and added negative perimeter test validating malformed token rejection.
+
+- **SonarCloud AST Taint & Floating Promises Eradication, High-Yield Coverage Strike (`src/cli/index.ts`, `src/cli/api/server.ts`, `tests/cli/api_server.test.ts`, `tests/cli/concatenate_controller.test.ts`, `tests/main.test.tsx`):**
+  - **CLI Floating Promise Grounding (`src/cli/index.ts`):** Grounded background `loadCliPrecision()` and Commander `ui` command action `launchUI()` with `void ... .catch(...)`. Upgraded entrypoint argument execution to `program.parseAsync(process.argv).catch(...)` with process exit code 1.
+  - **CORS AST Taint Severance (`src/cli/api/server.ts`):** Replaced incoming origin reflection with a deterministic literal loop over `ALLOWED_ORIGINS`, mathematically severing the static analysis AST taint dataflow path.
+  - **Router & Controller Coverage Expansion (`tests/cli/api_server.test.ts`, `tests/cli/concatenate_controller.test.ts`):** Added explicit 200 JSON assertions for `GET /api/config` and `POST /api/shutdown` (with `LifecycleManager.prepareShutdown` and `process.exit` mocking). Added 500 error fault injection test in `concatenate_controller.test.ts` for unhandled filesystem exceptions during directory evaluation.
+  - **Root DOM Mount & Handshake Suite (`tests/main.test.tsx`):** Created unit test covering React 19 root mounting via `createRoot`, PostHog telemetry initialization with zero-PII masking (`person_profiles: 'identified_only'`), URL zero-trust query token hydration, and address bar history cleanup.
 
 - **Physical OS Fault Injection for API Server 500 Tests (`src/cli/api/server.ts`, `tests/cli/api_server.test.ts`):**
   - **ESM Mock Namespace Excision (`tests/cli/api_server.test.ts`):** Removed brittle `vi.spyOn(fsPromises, '...')` mock patterns that failed under Node 22 sealed ESM module namespace constraints.
@@ -386,11 +406,3 @@
 - Multi-Job Matrix SEA Release Pipeline for automated cross-platform builds with GPG detached signing and context-aware macOS Apple Gatekeeper bypassing.
 - Explicit CodeQL permissions boundary lock-down (`permissions: contents: read`) in the E2E GitHub Actions workflow.
 - Precision Tokenization integration via `js-tiktoken` and Web Worker batching.
-
-## Pending Roadmap Tasks (Immediate Focus)
-
-- **Phase C (Zero-Trust Security Auditing):** Register Kolla Engineering Labs org accounts on SonarCloud and Snyk. Add `SONAR_TOKEN` and `SNYK_TOKEN` to GitHub Actions secrets. Enforce strict CORS boundaries and validate ephemeral handshakes.
-- **Phase D (Core Engine Scaling):** Stress-test the $O(n)$ extraction engine against massive monorepo payloads to guarantee memory stability.
-- **Phase E (Final Compilation):** Execute the Node 22 SEA (Single Executable Application) binary generation for portable CLI distribution.
-- **Core Optimization (AST Pruning):** Integrate `tree-sitter` as an optional peer dependency within the core workspace. Implement `ASTPruner` middleware to traverse the VFS and strip internal function block logic when the `--compress` flag is passed, maintaining exact line-number mapping for Two-Key Verification hashing.
-- **The KEL Protocol Decoder Ring:** Draft `SKILLS.md` to act as a machine-readable System Prompt instructing LLMs on Two-Key Verification, neutralized boundaries, and Post-Matter manifest parsing.

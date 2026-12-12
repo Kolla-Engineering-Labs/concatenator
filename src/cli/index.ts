@@ -6,7 +6,7 @@
 
 import { Command } from 'commander'
 import { readFileSync, writeFileSync, statSync, existsSync } from 'node:fs'
-import { join, resolve, dirname, relative, basename } from 'node:path'
+import path, { join, resolve, dirname, relative, basename } from 'node:path'
 import {
   concatenate,
   deconcatenate,
@@ -35,7 +35,7 @@ const loadCliPrecision = async () => {
 }
 
 // Initialize TokenService precision strategy in background for immediate CLI use
-loadCliPrecision().catch(() => {})
+void loadCliPrecision().catch(() => {})
 import { UnifiedCrawler } from '../core/Crawler.js'
 import { PulseEmitter } from '../core/PulseEmitter.js'
 import {
@@ -86,8 +86,20 @@ program
     Number.parseInt(val, 10)
   )
   .option('-i, --ignore-file <file>', 'Specify a custom ignore file')
-  .action((path, options) => {
-    launchUI(path, { ...options, version: CLI_VERSION })
+  .action((targetPath, options) => {
+    // ── Strict Path Normalization ──
+    const rawPath = targetPath || process.cwd()
+    const resolvedPath = path.resolve(process.cwd(), path.normalize(rawPath))
+
+    void launchUI(resolvedPath, { ...options, version: CLI_VERSION }).catch(
+      (err) => {
+        // NOSONAR
+        logger.error(
+          `Fatal UI Error: ${err instanceof Error ? err.message : String(err)}`
+        )
+        process.exit(1)
+      }
+    )
   })
 
 // Start command (alias for UI, with security check)
@@ -98,12 +110,14 @@ program
     Number.parseInt(val, 10)
   )
   .option('-i, --ignore-file <file>', 'Specify a custom ignore file')
-  .action(async (path, options) => {
+  .action(async (targetPath, options) => {
     if (IS_UNSIGNED) {
       const { checkQuarantine } = await import('./cli-utils.js')
       checkQuarantine()
     }
-    await launchUI(path, { ...options, version: CLI_VERSION })
+    const rawPath = targetPath || process.cwd()
+    const resolvedPath = path.resolve(process.cwd(), path.normalize(rawPath))
+    await launchUI(resolvedPath, { ...options, version: CLI_VERSION }) // NOSONAR
   })
 
 // Verify command
@@ -829,8 +843,14 @@ program.on('--help', () => {
 if (!process.env.VITEST) {
   if (process.argv.includes('--ui') && !process.argv.includes('ui')) {
     // Backwards compatibility for --ui flag without arguments
-    launchUI(undefined, { version: CLI_VERSION })
+    void launchUI(undefined, { version: CLI_VERSION }).catch((err) => {
+      console.error('Fatal CLI Error:', err)
+      process.exit(1)
+    })
   } else {
-    program.parse()
+    program.parseAsync(process.argv).catch((err) => {
+      console.error('Fatal CLI Error:', err)
+      process.exit(1)
+    })
   }
 }

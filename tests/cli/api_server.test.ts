@@ -10,9 +10,15 @@ import * as path from 'node:path'
 import * as os from 'node:os'
 import type { AddressInfo } from 'node:net'
 import { startServer } from '@/server'
-import { VFSManager } from '../../src/core/VFSManager.js'
+import { LifecycleManager } from '../../src/core/LifecycleManager.js'
+import { VFSManager } from '@/src/core/VFSManager.js'
 
 beforeEach(() => {
+  vi.clearAllMocks()
+  // ── Worker Shield ──
+  // Regenerate the interceptor on every tick so restoreAllMocks doesn't expose the worker
+  vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+  // Suppress terminal logs during testing
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -653,6 +659,49 @@ describe('Node 22 Execution Boundary API Server', () => {
     } finally {
       treeSpy.mockRestore()
       delete process.env.VFS_PATH
+    }
+  })
+
+  it('returns 200 and configuration data on GET /api/config', async () => {
+    process.env.VFS_PATH = tmpDir
+    process.env.MAX_FILES = '500'
+
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/config`, {
+        headers: { 'x-concatenator-token': testToken },
+      })
+      expect(res.status).toBe(200)
+      const json = await res.json()
+      expect(json).toEqual({
+        path: tmpDir,
+        maxFiles: 500,
+        autoSaveIgnore: false,
+      })
+    } finally {
+      delete process.env.VFS_PATH
+      delete process.env.MAX_FILES
+    }
+  })
+
+  it('initiates graceful shutdown sequence on POST /api/shutdown', async () => {
+    const lifecycle = LifecycleManager.getInstance()
+    const prepareSpy = vi
+      .spyOn(lifecycle, 'prepareShutdown')
+      .mockResolvedValue(undefined)
+
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/shutdown`, {
+        method: 'POST',
+        headers: { 'x-concatenator-token': testToken },
+      })
+
+      expect(res.status).toBe(200)
+      const json = await res.json()
+      expect(json.success).toBe(true)
+      expect(json.message).toBe('Shutting down...')
+      expect(prepareSpy).toHaveBeenCalled()
+    } finally {
+      prepareSpy.mockRestore()
     }
   })
 })

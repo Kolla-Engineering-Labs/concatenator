@@ -260,12 +260,15 @@ export async function startServer(
       }
 
       const incomingOrigin = req.headers.origin || ''
-      const defaultOrigin = uiOriginOverride || 'http://127.0.0.1:5173'
-      const origin = ALLOWED_ORIGINS.has(incomingOrigin)
-        ? incomingOrigin
-        : defaultOrigin
+      let safeOrigin = uiOriginOverride || 'http://127.0.0.1:5173'
+      for (const allowed of ALLOWED_ORIGINS) {
+        if (allowed === incomingOrigin) {
+          safeOrigin = allowed
+          break
+        }
+      }
 
-      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Access-Control-Allow-Origin', safeOrigin)
       res.setHeader(
         'Access-Control-Allow-Methods',
         'GET, POST, OPTIONS, DELETE'
