@@ -109,9 +109,13 @@ try {
     format: 'cjs',
     outfile: join(seaDir, 'concatenator.js'),
     external: ['fs', 'path', 'url', 'os'],
+    banner: {
+      js: 'const __import_meta_url = require("node:url").pathToFileURL(typeof __filename !== "undefined" ? __filename : process.execPath).href;',
+    },
     define: {
       PROCESS_IS_UNSIGNED: String(isUnsigned),
       __KEL_VERSION__: JSON.stringify(pkg.version),
+      'import.meta.url': '__import_meta_url',
     },
   })
 } catch (error) {
