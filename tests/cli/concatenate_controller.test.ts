@@ -155,6 +155,9 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
           ;(res as any).writableEnded = true
         }),
         on: vi.fn(),
+        once: vi.fn(),
+        emit: vi.fn(),
+        removeListener: vi.fn(),
       } as unknown as http.ServerResponse
 
       await handleConcatenate(req, res, undefined, tmpDir)
@@ -204,6 +207,9 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
           write: vi.fn(),
           end: vi.fn(),
           on: vi.fn(),
+          once: vi.fn(),
+          emit: vi.fn(),
+          removeListener: vi.fn(),
         } as unknown as http.ServerResponse
 
         await handleConcatenate(req, res, undefined, tmpDir)
@@ -252,6 +258,9 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
           ;(res as any).writableEnded = true
         }),
         on: vi.fn(),
+        once: vi.fn(),
+        emit: vi.fn(),
+        removeListener: vi.fn(),
       } as unknown as http.ServerResponse
 
       await handleConcatenate(req, res, undefined, tmpDir)
