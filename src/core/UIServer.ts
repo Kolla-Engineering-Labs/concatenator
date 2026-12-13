@@ -139,7 +139,7 @@ export class UIServer {
           await handleConcatenate(
             req,
             res,
-            this.shutdownToken.toString('hex'),
+            this.shutdownToken.toString('utf8'),
             this.uiConfig.path || process.cwd()
           )
         } else if (pathname === '/api/shutdown' && req.method === 'POST') {
