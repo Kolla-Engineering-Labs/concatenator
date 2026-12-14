@@ -11,6 +11,25 @@ import {
 } from '../parsers/ParserUtils.js'
 import { ManifestSizeExceededError, SecurityViolation } from '../errors.js'
 
+function findByteSequence(
+  haystack: Uint8Array,
+  needle: Uint8Array,
+  maxSearchEnd: number
+): number {
+  const limit = Math.min(haystack.byteLength, maxSearchEnd) - needle.byteLength
+  for (let i = 0; i <= limit; i++) {
+    let matched = true
+    for (let j = 0; j < needle.byteLength; j++) {
+      if (haystack[i + j] !== needle[j]) {
+        matched = false
+        break
+      }
+    }
+    if (matched) return i
+  }
+  return -1
+}
+
 export interface ManifestInterceptorOptions {
   rootDir?: string
   vfsAdapter?: IVFSAdapter
@@ -39,11 +58,12 @@ export class ManifestInterceptorStream extends TransformStream<
     const vfsAdapter = options?.vfsAdapter
     const maxManifestBytes =
       options?.maxManifestBytes ?? DEFAULT_MAX_MANIFEST_BYTES
-    const batchSize = options?.batchSize ?? 64
+    const batchSize = Math.max(1, Math.floor(options?.batchSize ?? 64))
     const onManifestParsed = options?.onManifestParsed
 
     const decoder = new TextDecoder('utf-8')
     const encoder = new TextEncoder()
+    const endMarkerBytes = encoder.encode(KEL_MANIFEST_END)
     const bufferedChunks: Uint8Array[] = []
     let accumulatedBytes = 0
 
@@ -54,20 +74,12 @@ export class ManifestInterceptorStream extends TransformStream<
           return
         }
 
-        // 1. Interception Accumulation & Circuit Breaker
+        // 1. Interception Accumulation
         accumulatedBytes += chunk.byteLength
-        if (accumulatedBytes > maxManifestBytes) {
-          controller.error(
-            new ManifestSizeExceededError(
-              `Security Violation: Manifest preamble size exceeded threshold of ${maxManifestBytes} bytes`
-            )
-          )
-          return
-        }
 
         bufferedChunks.push(chunk)
 
-        // 2. Concatenate buffer and search for KEL_MANIFEST_END delimiter
+        // 2. Concatenate buffer and scan raw bytes for KEL_MANIFEST_END
         let totalBuffer: Uint8Array
         if (bufferedChunks.length === 1) {
           totalBuffer = bufferedChunks[0]
@@ -80,27 +92,52 @@ export class ManifestInterceptorStream extends TransformStream<
           }
         }
 
-        const totalText = decoder.decode(totalBuffer)
-        const endMarkerIndex = totalText.indexOf(KEL_MANIFEST_END)
+        // Cap scan window to maxManifestBytes so oversized payload chunks don't waste CPU
+        const endMarkerByteIndex = findByteSequence(
+          totalBuffer,
+          endMarkerBytes,
+          maxManifestBytes
+        )
 
-        if (endMarkerIndex === -1) {
+        if (endMarkerByteIndex === -1) {
+          if (accumulatedBytes > maxManifestBytes) {
+            bufferedChunks.length = 0
+            controller.error(
+              new ManifestSizeExceededError(
+                `Security Violation: Manifest preamble size exceeded threshold of ${maxManifestBytes} bytes`
+              )
+            )
+            return
+          }
           // Still waiting for complete Pre-Matter Header
           return
         }
 
-        // 3. Extract Manifest Header Text and Delimit from Payload
-        const markerEnd = endMarkerIndex + KEL_MANIFEST_END.length
-        let headerCutIndex = markerEnd
+        // 3. Compute exact byte boundary for Manifest Header vs. Payload
+        const markerEndByte = endMarkerByteIndex + endMarkerBytes.byteLength
+        let headerCutByteIndex = markerEndByte
         if (
-          totalText[markerEnd] === '\r' &&
-          totalText[markerEnd + 1] === '\n'
+          totalBuffer[markerEndByte] === 0x0d &&
+          totalBuffer[markerEndByte + 1] === 0x0a
         ) {
-          headerCutIndex = markerEnd + 2
-        } else if (totalText[markerEnd] === '\n') {
-          headerCutIndex = markerEnd + 1
+          headerCutByteIndex = markerEndByte + 2
+        } else if (totalBuffer[markerEndByte] === 0x0a) {
+          headerCutByteIndex = markerEndByte + 1
         }
 
-        const manifestHeader = totalText.substring(0, headerCutIndex)
+        if (headerCutByteIndex > maxManifestBytes) {
+          bufferedChunks.length = 0
+          controller.error(
+            new ManifestSizeExceededError(
+              `Security Violation: Manifest preamble size exceeded threshold of ${maxManifestBytes} bytes`
+            )
+          )
+          return
+        }
+
+        const manifestHeader = decoder.decode(
+          totalBuffer.subarray(0, headerCutByteIndex)
+        )
         const manifest = extractPreMatterManifest(manifestHeader)
 
         if (!manifest) {
@@ -140,10 +177,9 @@ export class ManifestInterceptorStream extends TransformStream<
         state = 'PASSTHROUGH'
         bufferedChunks.length = 0 // Discard buffer for V8 GC
 
-        // 6. Enqueue any payload bytes remaining in the initial buffer
-        const manifestBytesLength = encoder.encode(manifestHeader).byteLength
-        if (totalBuffer.byteLength > manifestBytesLength) {
-          const remainder = totalBuffer.subarray(manifestBytesLength)
+        // 6. Enqueue exact remaining payload bytes (immune to BOM / UTF-8 round-trip drift)
+        if (totalBuffer.byteLength > headerCutByteIndex) {
+          const remainder = totalBuffer.subarray(headerCutByteIndex)
           controller.enqueue(remainder)
         }
       },
