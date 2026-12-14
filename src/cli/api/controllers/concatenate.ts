@@ -29,7 +29,7 @@ interface ClientMatrixPayload {
 }
 
 // Circuit breaker stream body parser with 50MB ceiling
-export const MAX_PAYLOAD_BYTES = 50 * 1024 * 1024 // 50MB
+const MAX_PAYLOAD_BYTES = 50 * 1024 * 1024 // 50MB
 
 export const parseJSONBody = async <T>(
   req: IncomingMessage,

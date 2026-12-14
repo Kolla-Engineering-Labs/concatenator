@@ -47,7 +47,7 @@ The production design prioritizes dependency-minimalism, optimal performance, an
 ### Governance, Verification & Testing
 
 - **Version Management**: Changesets (`.changesets`) for atomic release versioning.
-- **Local Code Quality**: Prettier (statically aligned to LF newlines), Snyk (vulnerability tracking), and SonarCloud (static analysis).
+- **Local Code Quality**: Prettier (statically aligned to LF newlines), Knip (`knip.json` for dead-code, unused export, and dependency hygiene), Snyk (vulnerability tracking), and SonarCloud (static analysis).
 - **Test Runners**: Vitest (`^4.1.4`) for core engine coverage; Playwright (`^1.59.1`) for visual E2E verification.
 - **CI/CD Quality Gate**: `.github/workflows/ci.yml` executes build, type-checking, linting, formatting, and unit test coverage on PRs and pushes.
 - **Dedicated E2E Pipeline**: `.github/workflows/e2e.yml` runs Playwright end-to-end browser tests on `ubuntu-latest` (Node.js 22 LTS) on PRs and pushes to `main`, archiving `playwright-report/` artifacts on every run.
@@ -75,7 +75,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 2. **Security Pre-flight**: The path encounters `assertPathWithinRoot`. The real location of each file is resolved using `fs.realpathSync`. If a path breaks the boundaries of the `rootPath` (e.g., directory traversal or external symlinks), execution crashes instantly.
 3. **Ignore Evaluation**: Discovered paths are funneled through `IgnoreEngine`. Files containing binary signatures or forbidden asset extensions (e.g. `.png`, `.jpg`, `.pdf`, `.zip`) are hard-ignored. Standard texts (including `.svg` files) are validated against `.gitignore` and `.concatenate-ignore` (prioritizing ordered, trailing negation `!pattern` checks).
 4. **VFS Path Reconciliation**: Files are mapped to a flat key-value state (`Record<string, string>`). If overlapping folders are dropped at different depths (e.g. dropping `foo/` and then `foo/bar/` separately), the VFS automatically prunes the roots and merges children under a unified common ancestor to avoid redundant indexing.
-5. **Dynamic Token Telemetry**: Upon file entry, `TokenService` applies a fast heuristic estimate (`Characters / 4`). The UI displays these estimates immediately, while offloading paths sequentially to a background `token.worker.ts` which runs a precise BPE calculation. This prevents main-thread blockages during massive crawls.
+5. **Dynamic Token Telemetry**: Upon file entry, `TokenService` applies a fast heuristic estimate (`Characters / 4`) for immediate UI feedback, while precise BPE tokenization is offloaded to the local Node 22 API backend to prevent main-thread blockages during massive crawls.
 6. **Masking & Neutralization**: Prior to file-joining, raw content streams pass through `SecretScanner`. Private keys, tokens, and credentials matching high-entropy regex standards are masked. Code block formatting elements (such as triples of backticks) are neutralized.
 7. **Bundle Generation**: Outputs the manifest-wrapped text. It places an unforgeable, cryptographically signed SHA-256 metadata manifest (`SHA256SUMS.asc`) at the bundle header and lists each file wrapped in standard delimiters (`--- FILE: path/to/file ---`).
 
@@ -100,6 +100,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 ├── index.html # Mount target for the React application
 ├── package.json # Core dependencies, workspace configurations, and build matrixes
 ├── tsconfig.json # Root compilation rules and bundler declarations
+├── knip.json # Dead-code, unused export, and dependency hygiene config (root + workbench-ui)
 ├── vite.config.ts # Bundler rules and proxy configuration (Vite Port 5173 - Proxy to 3000)
 ├── .gitattributes # Forces LF line-endings project-wide, locks binary flags for exe/zip
 ├── .gitignore # Excludes lockfiles, compiled outputs, and transient IDE/GPG caches

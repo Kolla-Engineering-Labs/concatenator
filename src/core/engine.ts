@@ -15,29 +15,8 @@ import { HeaderParser } from './parsers/HeaderParser.js'
 import { TreeSitterService } from './parsers/TreeSitterService.js'
 import { Neutralizer } from './shared/Neutralizer.js'
 import { NeutralizationStream } from './streams/NeutralizationStream.js'
-import {
-  ManifestInterceptorStream,
-  type ManifestInterceptorOptions,
-} from './streams/ManifestInterceptorStream.js'
-import {
-  PathValidator,
-  resolveAndJail,
-  resolveAndJailAsync,
-  type IVFSAdapter,
-} from './PathValidator.js'
-import {
-  SecurityViolation,
-  PathTraversalError,
-  SymlinkRejectedError,
-  ManifestSizeExceededError,
-} from './errors.js'
 
-export {
-  sanitizePath,
-  dedupePath,
-  extractPreMatterManifest,
-  extractPostMatterManifest,
-} from './parsers/ParserUtils.js'
+export { sanitizePath, dedupePath } from './parsers/ParserUtils.js'
 
 import type { ValidationResult } from './types.js'
 import { createReadStream } from 'node:fs'
@@ -54,14 +33,6 @@ import {
 
 // Re-export types for convenience
 export type { ValidationResult } from './types.js'
-export { PathValidator, resolveAndJail, resolveAndJailAsync, type IVFSAdapter }
-export {
-  SecurityViolation,
-  PathTraversalError,
-  SymlinkRejectedError,
-  ManifestSizeExceededError,
-}
-export { ManifestInterceptorStream, type ManifestInterceptorOptions }
 
 /**
  * Represents a virtual file with path and content
@@ -90,24 +61,9 @@ export interface DeconcatenateResult {
   telemetry: TelemetryPayload
 }
 
-export type {
-  ConcatenateInputFile,
-  FormatterOptions,
-  IFormatter,
-} from './builder/contracts/IFormatter.js'
-export type { INeutralizer } from './shared/contracts/INeutralizer.js'
-export { Neutralizer }
 export {
   generateSessionId,
-  generateCollisionFreeSessionId,
-  checkSessionIdCollision,
   generateFileTimestamp,
-  computeHash,
-  normalizeFileMode,
-  formatPreMatterManifest,
-  formatPostMatterManifest,
-  type PreMatterLedgerItem,
-  type PostMatterLedgerItem,
 } from './builder/BuilderUtils.js'
 export { concatenate } from './builder/builder.js'
 
@@ -125,7 +81,7 @@ const PARSER_STRATEGIES: IContextParser[] = [
  * @param content - Concatenated text content to evaluate
  * @returns The matching IContextParser strategy or null if no strategy matches
  */
-export function getParserStrategy(content: string): IContextParser | null {
+function getParserStrategy(content: string): IContextParser | null {
   for (const strategy of PARSER_STRATEGIES) {
     if (strategy.canParse(content)) {
       return strategy
@@ -504,8 +460,6 @@ export interface HydratedStreamFile {
   content?: string
 }
 
-export { NeutralizationStream }
-
 /**
  * Core Concatenation Engine orchestrating stream execution, WASM AST parser initialization,
  * and raw string pass-through bypass for unmapped file formats.
@@ -655,7 +609,7 @@ export class Engine {
   }
 }
 
-export const defaultEngine = new Engine()
+const defaultEngine = new Engine()
 
 /**
  * Creates a zero-RAM ReadableStream generator piping files directly from disk

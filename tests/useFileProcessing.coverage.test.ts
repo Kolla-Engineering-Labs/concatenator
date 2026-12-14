@@ -656,7 +656,7 @@ describe('useFileProcessing Coverage Booster', () => {
   // handleFileUpload & processUploadedFiles
   // ==========================================
 
-  it('handles file uploads: oversized (>30MB), image/PDF ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedup reconciliation', async () => {
+  it('handles file uploads: oversized (>30MB), image/PDF ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedupe reconciliation', async () => {
     restoreReader = installMockFileReader((blob) => {
       const f = blob as File
       return f.name === 'broken.ts' ? 'error' : 'success'

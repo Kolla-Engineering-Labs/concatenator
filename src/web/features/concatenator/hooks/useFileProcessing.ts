@@ -455,7 +455,7 @@ export const useFileProcessing = ({
         await new Promise((resolve) => setTimeout(resolve, 50))
 
         const newFiles: FileItem[] = []
-        const newDirPaths = new Set<string>() // O(1) dedup for directory entries
+        const newDirPaths = new Set<string>() // O(1) dedupe for directory entries
         let lastRenderTime = Date.now()
         let fileReadTimeMs = 0
 

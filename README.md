@@ -149,7 +149,7 @@ graph LR
 - **Backend**: [Express](https://expressjs.com/) (Node.js 22+)
 - **Build Tool**: [Vite 6](https://vitejs.dev/)
 - **Glob Matching**: [picomatch](https://github.com/micromatch/picomatch) (ESM-native, zero-dependency glob/path matcher powering `IgnoreEngine`)
-- **Utilities**: [JSZip](https://stuk.github.io/jszip/) for archive generation, [jsPDF](https://github.com/parallax/jsPDF) for PDF generation
+- **Utilities**: [JSZip](https://stuk.github.io/jszip/) for archive generation
 
 ### 🗺️ Architecture Map
 

@@ -148,7 +148,7 @@ export { expect }
  * Default ignore list items for resetting the ignore list in tests.
  * Matches the default values from core constants.
  */
-export const DEFAULT_IGNORE_LIST = CORE_IGNORE_LIST
+const DEFAULT_IGNORE_LIST = CORE_IGNORE_LIST
 
 /**
  * Helper to reset the ignore list via API using the worker-specific context.

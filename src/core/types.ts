@@ -5,20 +5,7 @@
 
 export type IgnoreSource = 'default' | 'file' | 'session' | 'manual override'
 
-export const IgnoreSourceValues = {
-  DEFAULT: 'default' as const,
-  FILE: 'file' as const,
-  SESSION: 'session' as const,
-  MANUAL: 'manual override' as const,
-}
-
 export type FileStatus = 'included' | 'ignored' | 'rejected'
-
-export interface FileDiagnostic {
-  path: string
-  status: FileStatus
-  reason?: string
-}
 
 export interface FileItem {
   name: string
@@ -51,9 +38,8 @@ export interface TreeItem {
   isPrecise?: boolean
 }
 
-export type ViewMode = 'list' | 'tree'
 export type AppMode = 'concatenate' | 'deconcatenate'
-export type OutputFormat = 'text' | 'pdf'
+export type OutputFormat = 'text' | 'markdown' | 'xml' | 'pdf'
 
 /**
  * Result of validating a concatenated content string

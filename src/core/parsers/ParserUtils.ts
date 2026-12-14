@@ -165,13 +165,13 @@ export function processExtractedFile(
   }
 }
 
-export interface PostMatterEntry {
+interface PostMatterEntry {
   path: string
   mode: string
   hash: string
 }
 
-export type PreMatterEntry = PostMatterEntry
+type PreMatterEntry = PostMatterEntry
 
 export interface PostMatterManifest {
   sessionId: string | null
