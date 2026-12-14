@@ -255,6 +255,7 @@ export default function App() {
     let mounted = true
     const initWorkspace = async () => {
       try {
+        if (!ApiClient.hasLocalBackend()) return
         const config = await ApiClient.getConfig()
         if (
           mounted &&
