@@ -75,3 +75,32 @@ describe('Static deployment guards (hasLocalBackend === false)', () => {
     expect(vfsSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('ApiClient.triggerConcatenate static host guard', () => {
+  it('throws immediately without calling fetch when hasLocalBackend() is false', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(false)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    await expect(
+      ApiClient.triggerConcatenate({ outputFormat: 'markdown' })
+    ).rejects.toThrow(/Local backend unavailable in Browser Mode/i)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('invokes POST /api/concatenate when hasLocalBackend() is true', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const mockRes = new Response('bundle-data', {
+      status: 200,
+      headers: { 'X-Kolla-Stream': 'active' },
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockRes)
+
+    const res = await ApiClient.triggerConcatenate({ outputFormat: 'markdown' })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/concatenate',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(res.ok).toBe(true)
+  })
+})

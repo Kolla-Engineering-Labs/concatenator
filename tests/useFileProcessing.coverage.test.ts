@@ -11,6 +11,7 @@ vi.mock('../src/web/services/ApiClient', () => ({
   ApiClient: {
     getFileBlob: vi.fn(),
     triggerConcatenate: vi.fn(),
+    hasLocalBackend: vi.fn(() => true),
   },
 }))
 
@@ -1417,5 +1418,84 @@ describe('useFileProcessing Coverage Booster', () => {
       ])
     })
     expect(deconcatRes.current.importError).toBe('Failed to create ZIP archive')
+  })
+
+  it('handles Browser Mode concatenation via @concatenator/core without calling /api/concatenate', async () => {
+    const createObjectURLSpy = vi
+      .spyOn(window.URL, 'createObjectURL')
+      .mockReturnValue('blob:browser-mode-url')
+    const revokeObjectURLSpy = vi
+      .spyOn(window.URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+
+    vi.mocked(ApiClient.hasLocalBackend).mockReturnValue(false)
+    vi.mocked(ApiClient.triggerConcatenate).mockClear()
+
+    try {
+      const { result } = renderHook(() =>
+        useFileProcessing({
+          appMode: AppMode.CONCATENATE,
+          hydrateFiles: mockHydrateFalse,
+          maxFileLimit: 500,
+          isIgnoreListLoading: false,
+          setVirtualFileSystem: vi.fn(),
+          shouldRecurse: vi.fn(() => true),
+        })
+      )
+
+      // 1. Direct FileItem[] export in Browser Mode
+      const inMemoryFiles: FileItem[] = [
+        {
+          name: 'index.ts',
+          path: 'src/index.ts',
+          kind: 'file',
+          size: 24,
+          content: 'export const ok = true\n',
+        },
+        {
+          name: 'binary.png',
+          path: 'assets/binary.png',
+          kind: 'file',
+          size: 128,
+          content: undefined,
+        },
+      ]
+
+      await act(async () => {
+        await result.current.handleConcatenate(inMemoryFiles, 'markdown')
+      })
+
+      expect(ApiClient.triggerConcatenate).not.toHaveBeenCalled()
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:browser-mode-url')
+
+      // 2. Empty-content guard in Browser Mode surfaces importError
+      await act(async () => {
+        await result.current.handleConcatenate({ outputFormat: 'xml' })
+      })
+
+      expect(result.current.importError).toMatch(
+        /No in-memory file contents available/i
+      )
+
+      // 3. ExecutionMatrix with explicit targets filters rawFiles in Browser Mode
+      await act(async () => {
+        await result.current.handleConcatenate({
+          outputFormat: 'text',
+          targets: ['src/index.ts'],
+        })
+      })
+
+      expect(ApiClient.triggerConcatenate).not.toHaveBeenCalled()
+    } finally {
+      vi.mocked(ApiClient.hasLocalBackend).mockReturnValue(true)
+      createObjectURLSpy.mockRestore()
+      revokeObjectURLSpy.mockRestore()
+      clickSpy.mockRestore()
+    }
   })
 })

@@ -16,6 +16,7 @@ import {
   estimateTokenCount,
 } from '../../../../lib/utils'
 import { ApiClient } from '../../../services/ApiClient'
+import { ConcatenationBuilder } from '../../../../core/builder/builder'
 
 export interface ExecutionMatrix {
   format?: 'markdown' | 'xml' | 'text' | 'pdf'
@@ -1493,59 +1494,90 @@ export const useFileProcessing = ({
         const outputFormat =
           configMatrix?.outputFormat || configMatrix?.format || 'markdown'
 
-        // Extract the physical file paths from the UI state
-        const targets = isArray
-          ? (configMatrixOrFiles as FileItem[]).map((f) => ({
-              path: f.path,
-              content: typeof f.content === 'string' ? f.content : undefined,
-            }))
-          : configMatrix?.targets?.map((path) => ({ path }))
-
-        const payload: Record<string, unknown> = {
-          outputFormat,
-          enableNeutralization:
-            configMatrix?.enableNeutralization ??
-            configMatrix?.neutralize ??
-            true,
-          injectManifest:
-            configMatrix?.injectManifest ?? configMatrix?.manifest ?? false,
-        }
-
-        if (targets && targets.length > 0) {
-          payload.targets = targets
-        }
-
-        const response = await ApiClient.triggerConcatenate(payload)
-
-        // Route backend validation errors to the UI overlay
-        if (!response.ok) {
-          const errorData = await response
-            .json()
-            .catch(() => ({ error: 'Export failed' }))
-          throw new Error(errorData.error || `HTTP ${response.status}`)
-        }
-
-        // Dynamically extract the target filename and apply proper industry extensions
-        const disposition = response.headers.get('Content-Disposition')
-
         let extension = 'md'
-        if (outputFormat === 'xml') extension = 'xml'
-        else if (outputFormat === 'text') extension = 'txt'
-        else if (outputFormat === 'pdf') extension = 'pdf'
-
+        let mimeType = 'text/markdown;charset=utf-8'
+        if (outputFormat === 'xml') {
+          extension = 'xml'
+          mimeType = 'application/xml;charset=utf-8'
+        } else if (outputFormat === 'text') {
+          extension = 'txt'
+          mimeType = 'text/plain;charset=utf-8'
+        } else if (outputFormat === 'pdf') {
+          extension = 'pdf'
+          mimeType = 'application/pdf'
+        }
         let filename = `concatenator-export-${Date.now()}.${extension}`
+        let blob: Blob
 
-        if (disposition && disposition.includes('filename=')) {
-          const match = disposition.match(/filename="?([^"]+)"?/)
-          if (match) {
-            // Strip the backend's hardcoded extension and enforce the UI state
-            const baseName = match[1].replace(/\.[^/.]+$/, '')
-            filename = `${baseName}.${extension}`
+        if (!ApiClient.hasLocalBackend()) {
+          // Browser Mode (Static Host): 100% client-side execution via @concatenator/core
+          const sourceFiles = isArray
+            ? (configMatrixOrFiles as FileItem[])
+            : configMatrix?.targets?.length
+              ? rawFiles.filter((f) => configMatrix.targets!.includes(f.path))
+              : rawFiles
+
+          const hydratedFiles = sourceFiles
+            .filter((f) => typeof f.content === 'string')
+            .map((f) => ({
+              path: f.path,
+              content: f.content as string,
+            }))
+
+          if (hydratedFiles.length === 0) {
+            throw new Error(
+              'No in-memory file contents available to concatenate in Browser Mode.'
+            )
           }
+
+          const builder = new ConcatenationBuilder()
+          const bundle = builder.buildFromFiles(hydratedFiles)
+          blob = new Blob([bundle], { type: mimeType })
+        } else {
+          // Local Daemon Mode: stream via 127.0.0.1 backend
+          const targets = isArray
+            ? (configMatrixOrFiles as FileItem[]).map((f) => ({
+                path: f.path,
+                content: typeof f.content === 'string' ? f.content : undefined,
+              }))
+            : configMatrix?.targets?.map((path) => ({ path }))
+
+          const payload: Record<string, unknown> = {
+            outputFormat,
+            enableNeutralization:
+              configMatrix?.enableNeutralization ??
+              configMatrix?.neutralize ??
+              true,
+            injectManifest:
+              configMatrix?.injectManifest ?? configMatrix?.manifest ?? false,
+          }
+
+          if (targets && targets.length > 0) {
+            payload.targets = targets
+          }
+
+          const response = await ApiClient.triggerConcatenate(payload)
+
+          // Route backend validation errors to the UI overlay
+          if (!response.ok) {
+            const errorData = await response
+              .json()
+              .catch(() => ({ error: 'Export failed' }))
+            throw new Error(errorData.error || `HTTP ${response.status}`)
+          }
+
+          const disposition = response.headers.get('Content-Disposition')
+          if (disposition && disposition.includes('filename=')) {
+            const match = disposition.match(/filename="?([^"]+)"?/)
+            if (match) {
+              const baseName = match[1].replace(/\.[^/.]+$/, '')
+              filename = `${baseName}.${extension}`
+            }
+          }
+
+          blob = await response.blob()
         }
 
-        // Bridge the O(1) stream into a Blob
-        const blob = await response.blob()
         const url = window.URL.createObjectURL(blob)
 
         // Programmatically trigger the physical download
@@ -1568,7 +1600,7 @@ export const useFileProcessing = ({
         setIsProcessing(false)
       }
     },
-    [setIsProcessing, setImportError]
+    [rawFiles, setIsProcessing, setImportError]
   )
 
   const handleConcatenate = handleExport

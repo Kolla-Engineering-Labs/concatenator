@@ -30,6 +30,12 @@ export class ApiClient {
   static async triggerConcatenate(
     config: Record<string, unknown>
   ): Promise<Response> {
+    if (!this.hasLocalBackend()) {
+      throw new Error(
+        'Local backend unavailable in Browser Mode. Use @concatenator/core directly.'
+      )
+    }
+
     const res = await fetch('/api/concatenate', {
       method: 'POST',
       headers: this.getHeaders({ 'Content-Type': 'application/json' }),
