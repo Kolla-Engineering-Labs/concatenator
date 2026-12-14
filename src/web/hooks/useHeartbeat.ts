@@ -13,6 +13,11 @@ export function useHeartbeat(interval: number = 60000) {
   const tokenRef = useRef<string | null>(null)
 
   useEffect(() => {
+    if (!ApiClient.hasLocalBackend()) {
+      setIsConnected(false)
+      return
+    }
+
     const fetchConfig = async () => {
       try {
         const config = await ApiClient.getConfig()

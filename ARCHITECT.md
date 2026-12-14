@@ -1,4 +1,4 @@
-# System Knowledge Document: Concatenator (v0.9.5)
+# System Knowledge Document: Concatenator (v0.9.8)
 
 ## 1. Executive System Overview
 
@@ -29,7 +29,7 @@ The production design prioritizes dependency-minimalism, optimal performance, an
 
 ### Backend Engineering (Local Server Mode)
 
-- **API Wrapper**: Express (`express` `^4.21.2`), decoupled from core domain logic and serving static assets inline from the SEA bundle.
+- **API Wrapper**: Native `node:http` API server (`src/cli/api/server.ts`), decoupled from core domain logic and serving static assets inline from the SEA bundle (replacing legacy Express).
 - **Process Watchdog & Dev Runner**: `tsx` (`^4.21.0`) for execution, combined with `concurrently` to run hot-reloading development instances.
 - **Encryption & Hash Utilities**: Node native `crypto` for high-performance SHA-256 calculation.
 - **File System Access**: Native Node `fs` (using strictly non-blocking streams and system-agnostic path normalizers), coupled with `jszip` (`^3.10.1`) for in-memory reconstruction.
@@ -42,12 +42,12 @@ The production design prioritizes dependency-minimalism, optimal performance, an
 - **State & Caching Providers**: Context-based React state coupled with standardized JSON-serialized local state persistence (`localStorage` and `sessionStorage`).
 - **Interface & Animation Controls**: `lucide-react` (`^0.546.0`) for high-fidelity technical symbols; `motion` (`^12.23.24`) for smooth modal and list transitions.
 - **Glob Matching**: `picomatch` (`^4.0.2`), replacing the prior `micromatch` dependency for uniform ESM-native glob and path-matching. Powers the entire `IgnoreEngine` rule compiler.
-- **Product Analytics**: `posthog-js`, configured to operate with maximum privacy parameters (`persistence: 'localStorage'`, `person_profiles: 'identified_only'`, and anonymized IP logging).
+- **Product Analytics**: `posthog-js`, configured to operate with maximum privacy parameters (`persistence: 'localStorage'`, `person_profiles: 'identified_only'`, and anonymized IP logging) and guarded in `src/main.tsx` so `posthog.init()` is skipped when `VITE_PUBLIC_POSTHOG_KEY` is unset.
 
 ### Governance, Verification & Testing
 
 - **Version Management**: Changesets (`.changesets`) for atomic release versioning.
-- **Local Code Quality**: Prettier (statically aligned to LF newlines), Snyk (vulnerability tracking), and SonarCloud (static analysis).
+- **Local Code Quality**: Prettier (statically aligned to LF newlines), Knip (`knip.json` for dead-code, unused export, and dependency hygiene), Snyk (vulnerability tracking), and SonarCloud (static analysis).
 - **Test Runners**: Vitest (`^4.1.4`) for core engine coverage; Playwright (`^1.59.1`) for visual E2E verification.
 - **CI/CD Quality Gate**: `.github/workflows/ci.yml` executes build, type-checking, linting, formatting, and unit test coverage on PRs and pushes.
 - **Dedicated E2E Pipeline**: `.github/workflows/e2e.yml` runs Playwright end-to-end browser tests on `ubuntu-latest` (Node.js 22 LTS) on PRs and pushes to `main`, archiving `playwright-report/` artifacts on every run.
@@ -75,7 +75,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 2. **Security Pre-flight**: The path encounters `assertPathWithinRoot`. The real location of each file is resolved using `fs.realpathSync`. If a path breaks the boundaries of the `rootPath` (e.g., directory traversal or external symlinks), execution crashes instantly.
 3. **Ignore Evaluation**: Discovered paths are funneled through `IgnoreEngine`. Files containing binary signatures or forbidden asset extensions (e.g. `.png`, `.jpg`, `.pdf`, `.zip`) are hard-ignored. Standard texts (including `.svg` files) are validated against `.gitignore` and `.concatenate-ignore` (prioritizing ordered, trailing negation `!pattern` checks).
 4. **VFS Path Reconciliation**: Files are mapped to a flat key-value state (`Record<string, string>`). If overlapping folders are dropped at different depths (e.g. dropping `foo/` and then `foo/bar/` separately), the VFS automatically prunes the roots and merges children under a unified common ancestor to avoid redundant indexing.
-5. **Dynamic Token Telemetry**: Upon file entry, `TokenService` applies a fast heuristic estimate (`Characters / 4`). The UI displays these estimates immediately, while offloading paths sequentially to a background `token.worker.ts` which runs a precise BPE calculation. This prevents main-thread blockages during massive crawls.
+5. **Dynamic Token Telemetry**: Upon file entry, `TokenService` applies a fast heuristic estimate (`Characters / 4`) for immediate UI feedback, while precise BPE tokenization is offloaded to the local Node 22 API backend to prevent main-thread blockages during massive crawls.
 6. **Masking & Neutralization**: Prior to file-joining, raw content streams pass through `SecretScanner`. Private keys, tokens, and credentials matching high-entropy regex standards are masked. Code block formatting elements (such as triples of backticks) are neutralized.
 7. **Bundle Generation**: Outputs the manifest-wrapped text. It places an unforgeable, cryptographically signed SHA-256 metadata manifest (`SHA256SUMS.asc`) at the bundle header and lists each file wrapped in standard delimiters (`--- FILE: path/to/file ---`).
 
@@ -90,7 +90,8 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 
 - **Spawning**: Working in UI mode, `concatenator --ui <path>` initializes the API server, binds it locally to `127.0.0.1`, and writes an active `.concatenator.lock` file containing the process ID (PID), chosen port, and an ephemeral auth token to the project root.
 - **Token Guard**: The CLI spawns the browser and appends the token as a URL query parameter (`?token=xyz`). The React app parses the query into `sessionStorage` and injects it as an `X-Concatenator-Token` header for all future `/api/*` endpoints.
-- **Heartbeat & Self-Reclamation**: A "Dead Man's Switch" uses `setInterval` to trigger `POST /api/heartbeat`. If the API fails to see a valid ping from the active tab for over 15 minutes, or if `isProcessing` is false, it executes `LifecycleManager.prepareShutdown()`, cleans the VFS, unlinks `.concatenator.lock`, and halts.
+- **Heartbeat & Self-Reclamation**: A "Dead Man's Switch" uses `setInterval` to trigger `POST /api/heartbeat` / `GET /api/pulse`. If the API fails to see a valid ping from the active tab for over 15 minutes, or if `isProcessing` is false, it executes `LifecycleManager.prepareShutdown()`, cleans the VFS, unlinks `.concatenator.lock`, and halts.
+- **Static Deployment Guard**: `ApiClient.hasLocalBackend()` detects whether the web app is running on a loopback host (`localhost` / `127.0.0.1`). On static deployments (e.g., Vercel), `/api/config`, `/api/ignore-list`, `/api/vfs`, `/api/pulse`, and `/api/security-info` requests are short-circuited client-side to prevent 404 responses and console noise.
 
 ---
 
@@ -100,11 +101,12 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 ├── index.html # Mount target for the React application
 ├── package.json # Core dependencies, workspace configurations, and build matrixes
 ├── tsconfig.json # Root compilation rules and bundler declarations
+├── knip.json # Dead-code, unused export, and dependency hygiene config (root + workbench-ui)
 ├── vite.config.ts # Bundler rules and proxy configuration (Vite Port 5173 - Proxy to 3000)
 ├── .gitattributes # Forces LF line-endings project-wide, locks binary flags for exe/zip
 ├── .gitignore # Excludes lockfiles, compiled outputs, and transient IDE/GPG caches
 ├── .env.example # Production environment variable blueprint
-├── server.ts # Express development backend and static index.html router
+├── src/cli/api/server.ts # Native node:http backend API and static SPA fallback router
 ├── smoke-test.sh # Zero-cleanup automated bash smoke test pipeline
 │
 ├── .changeset/ # Auto-generated changesets for atomic SemVer management
@@ -146,7 +148,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 │ ├── index.ts # Commander.js command schema (concat, extract, validate, ui)
 │ └── api/
 │ └── controllers/
-│ └── concatenate.ts # Zero-trust POST /api/concatenate controller; 1MB circuit breaker; streams Web ReadableStream to http.ServerResponse
+│ └── concatenate.ts # Zero-trust POST /api/concatenate controller; 50MB circuit breaker; streams Web ReadableStream to http.ServerResponse
 │
 └── web/ # @concatenator/web browser assets
 ├── types/
@@ -221,9 +223,9 @@ During the development, hardening, and testing phases of the Concatenator projec
       - `SessionParser.ts`, `LegacyParser.ts`, `HeaderParser.ts`: Pure strategies implementing `IContextParser` and consuming `ParserUtils.ts`.
       - `engine.ts`: Lightweight factory & orchestrator evaluating signature payloads and instantiating the matching parser strategy, while re-exporting `sanitizePath` and `dedupePath` for full backward compatibility across the Vitest suite.
 
-19. **Zero-Trust API Server & Native Web Streams Pipeline (`server.ts`, `src/cli/api/controllers/concatenate.ts`, `src/core/streams/NeutralizationStream.ts`)**:
+19. **Zero-Trust API Server & Native Web Streams Pipeline (`src/cli/api/server.ts`, `src/cli/api/controllers/concatenate.ts`, `src/core/streams/NeutralizationStream.ts`)**:
     - _Problem_: The original concatenation API serialized entire file trees into a single in-memory string accumulator, creating an O(n) memory profile that could exhaust the V8 heap on large codebases. The API also lacked any authentication boundary, exposing it to CSRF and LAN probing.
-    - _Solution_: Re-engineered the HTTP delivery layer around native Web Streams. `createConcatenationStream` in `engine.ts` is a Node 22 `AsyncGenerator` that yields per-file header/footer chunks directly from `Readable.toWeb(createReadStream(file.fullPath))` without accumulation. A dedicated `NeutralizationStream` (`TransformStream<Uint8Array, Uint8Array>`) sits inline in the pipeline and escapes LLM-breaking triple backticks on-the-fly with a strictly bounded 2-character tail buffer for chunk-boundary split safety. The `POST /api/concatenate` controller enforces a 1 MB JSON payload circuit breaker (`req.destroy()` on overflow) and streams the Web `ReadableStream` directly into `http.ServerResponse` via `Readable.fromWeb(webStream).pipe(res)`. The Express server exports a `startServer(portOverride?, tokenOverride?, cwdOverride?, uiOriginOverride?)` factory, binds strictly to `127.0.0.1`, and enforces zero-trust `x-concatenator-token` header validation (403 Forbidden on invalid or missing tokens). Worker sandboxing is achieved via the `X-Worker-Id` header, routing each Playwright test worker to its own isolated `.concatenate-ignore` file on disk.
+    - _Solution_: Re-engineered the HTTP delivery layer around native Node 22 `node:http` and Web Streams. `createConcatenationStream` in `engine.ts` is a Node 22 `AsyncGenerator` that yields per-file header/footer chunks directly from `Readable.toWeb(createReadStream(file.fullPath))` without accumulation. A dedicated `NeutralizationStream` (`TransformStream<Uint8Array, Uint8Array>`) sits inline in the pipeline and escapes LLM-breaking triple backticks on-the-fly with a strictly bounded 2-character tail buffer for chunk-boundary split safety. The `POST /api/concatenate` controller enforces a 50 MB JSON payload circuit breaker (and `POST /api/ignore-list` enforces a 1 MB limit, invoking `req.destroy()` on overflow) and streams the Web `ReadableStream` directly into `http.ServerResponse` via `Readable.fromWeb(webStream).pipe(res)`. The native `node:http` server exports a `startServer(portOverride?, tokenOverride?, cwdOverride?, uiOriginOverride?)` factory, binds strictly to `127.0.0.1`, and enforces zero-trust `x-concatenator-token` header validation (403 Forbidden on invalid or missing tokens). Worker sandboxing is achieved via the `X-Worker-Id` header, routing each Playwright test worker to its own isolated `.concatenate-ignore` file on disk.
 
 ---
 
@@ -231,8 +233,6 @@ During the development, hardening, and testing phases of the Concatenator projec
 
 The upcoming development cycle focuses on scaling the utility, optimizing performance, and preparing for team-focused corporate compliance:
 
-- **CHANGELOG v0.9.5 Entry (Immediate)**:
-  - A `[0.9.5]` CHANGELOG entry documenting the Zero-Trust API Server, Native Web Streams pipeline, Thin-Consumer architecture, Playwright E2E parallel fixture isolation, Max File Limit enforcement, Phase B CI/CD sanitization, and the SEA packaging pipeline must be authored before tagging the release.
 - **Automatic Dependency Pruning / Smart Filters**:
   - Implement active pre-filtering within `IgnoreEngine` to detect and automatically skip high-token, zero-signal system lockfiles or compiled bundles (e.g. `package-lock.json`, `pnpm-lock.yaml`, `*.js.map`).
 - **Sovereign Key Discovery Protocol**:

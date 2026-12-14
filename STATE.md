@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
-**Current Version:** v0.9.7 (Release Candidate Pipeline)
-**Last Updated:** 2026-10-04
+**Current Version:** v0.9.8 (Release Candidate Pipeline)
+**Last Updated:** 2026-12-14
 
 ## Active Context & Architecture
 
@@ -25,6 +25,17 @@
   - Draft `SKILLS.md` as a machine-readable System Prompt instructing LLMs on Two-Key Verification, neutralized boundaries, and Pre-Matter manifest parsing.
 
 ## Recently Completed Milestones (Stable - Do Not Revisit)
+
+- **Static Deployment API Guard, SonarQube Remediation & Vite/Test Hygiene (`src/web/services/ApiClient.ts`, `src/App.tsx`, `src/web/context/ModeContext.tsx`, `src/web/hooks/useHeartbeat.ts`, `src/main.tsx`, `scripts/build-sea.js`, `vite.config.ts`, `tests/`):**
+  - **Static Deployment Local-Backend Guard (`ApiClient.ts`, `App.tsx`, `ModeContext.tsx`, `useHeartbeat.ts`):** Added `ApiClient.hasLocalBackend()` loopback detection to short-circuit `getPulse()`, `getSecurityInfo()`, `/api/config`, `/api/ignore-list`, and `/api/vfs` calls on static deployments, preventing 404s and console noise. Mocked `ApiClient.hasLocalBackend` in `tests/context_coverage.test.tsx`.
+  - **SonarQube Security & Quality Hardening (`main.tsx`, `build-sea.js`, `merge-coverage.ts`, `cli-utils.ts`, `engine.ts`, `utils.ts`, `App.tsx`, `useFileProcessing.ts`, `e2e/fixtures.ts`):** Guarded `posthog.init()` when `VITE_PUBLIC_POSTHOG_KEY` is unset; eliminated PATH-dependent subprocess execution (`process.execPath` for `tsx`, `/bin/ls` in `cli-utils.ts`); resolved regex backtracking hotspots; replaced clickable sidebar backdrop `div` with a native `<button>`; awaited `route.fulfill()` in E2E fixtures; and standardized `Number.parseInt`/`Number.parseFloat`/`Number.isNaN` and `localeCompare` sorting.
+  - **Vite Watcher & Test Stability (`vite.config.ts`, `tests/cli/concatenate_controller.test.ts`):** Added `server.watch.ignored` patterns for `coverage`, `test-results`, `playwright-report`, and `.concatenate-ignore*` to stop Vite full-page reloads during parallel E2E runs; replaced unsupported `@codecov/vite-plugin` `logLevel` with `debug`; and stubbed EventEmitter methods (`once`, `emit`, `removeListener`) on mock `ServerResponse` objects in `concatenate_controller.test.ts`.
+
+- **Repository Hygiene, Knip Dead-Code Eradication & Dependency Pruning (`knip.json`, `package.json`, `scripts/merge-coverage.ts`, `src/core/`, `e2e/`, `workbench-ui/`):**
+  - **Knip Workspace Configuration (`knip.json`):** Established root `knip.json` covering the root and `workbench-ui` workspaces, ignoring Vite-aliased/auto-generated files (`src/cli/webAssets.ts`, `src/web/path-shim.ts`), `postject` (invoked via CLI path), and OS binaries (`gpg`, `signtool`, `spctl`), achieving 0 Knip findings across dependencies, exports, types, binaries, and files.
+  - **Dependency Hygiene (`package.json`, `package-lock.json`):** Pruned unused dependencies (`fflate`, `jspdf`, `@types/jspdf`, `@types/jszip`, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, `autoprefixer`, `lint-staged`, `tree-sitter-typescript`) and explicitly declared `@eslint/js` (`^9.39.5`) and `istanbul-lib-*` coverage packages in `devDependencies`.
+  - **Orphaned File & Export Removal:** Deleted obsolete worker stubs (`useConcatenatorWorker.ts`, `concatenatorWorkerClient.ts`, `token.worker.ts`, `concatenator.worker.ts`), duplicate `src/core/builder/contracts/INeutralizer.ts`, `e2e/global-setup.ts`, and `workbench-ui/src/App.css`. Trimmed unused exports and helpers across `src/core/engine.ts`, `src/core/PathValidator.ts`, `src/core/types.ts`, `src/core/parsers/ParserUtils.ts`, `src/cli/api/controllers/concatenate.ts`, `src/lib/utils.ts`, and `e2e/`.
+  - **Coverage Merger Type Safety (`scripts/merge-coverage.ts`):** Wrapped parsed Vitest and Playwright coverage maps in `createCoverageMap(...)` to satisfy strict `istanbul-lib-coverage` TypeScript definitions.
 
 - **API Server & Concatenate Controller Coverage Expansion (>88% Line & Branch) (`tests/cli/api_server.test.ts`, `tests/cli/concatenate_controller.test.ts`):**
   - **Concatenate Controller (`src/cli/api/controllers/concatenate.ts` — 100% Lines, 95.58% Branches):** Added targeted tests for string chunk parsing, missing auth token rejection, symlink root boundary `SecurityViolation`, local VFS disk reads/missing/directory skips and nested path traversal blocking, premature client `close` stream destruction, upstream `nodeReadable` error handling before/after `headersSent`, and catch-block `res.destroy()` + message-based `413` status mapping.
@@ -163,7 +174,7 @@
 - **Supply-Chain Hardening, SAST Execution Bypass & Vite Config Rigor (`package.json`, `scripts/build-sea.js`, `vite.config.ts`):**
   - **Supply-Chain Resolution Tree Hardening (`package.json`):** Forced `dompurify` override to `^3.4.13` and added `nanoid: ^3.3.18` to bypass transitive dependency CVEs without waiting for upstream maintainers.
   - **Native SAST Postject Execution (`scripts/build-sea.js`):** Eliminated `cmd.exe` and `npx` wrapper execution in Step 4. Directly invoked `postject`'s CLI entry point (`node_modules/postject/dist/cli.js`) via the pre-resolved `nodePath` binary, permanently satisfying CodeQL SAST rules and removing Windows `EINVAL` risks.
-  - **Type Rigor & Secrets Error Handling (`vite.config.ts`):** Hoisted `DEV_BUILD_HASH` and `DEV_FINGERPRINT` constants, added non-crashing `.secrets` parsing with console warnings on error, and typed `codecovLogLevel: 'debug' | 'info'` to eliminate the `@ts-expect-error` suppression.
+  - **Type Rigor & Secrets Error Handling (`vite.config.ts`):** Hoisted `DEV_BUILD_HASH` and `DEV_FINGERPRINT` constants, added non-crashing `.secrets` parsing with console warnings on error, and replaced the invalid `logLevel` option on `@codecov/vite-plugin` with `debug: mode === 'development' || !!env.CI` to eliminate the `@ts-expect-error` suppression.
 
 - **Architectural Amendment: GPG Stream Capture (`scripts/verify-release-candidate.ts`):**
   - **Native Stream Capture via `spawnSync`:** Switched process invocation from `execFileSync` to `spawnSync`, capturing both `stderr` and `stdout` on exit code 0. Resolved GPG verification failures where signature verification diagnostics written to `stderr` were lost by `execFileSync` on successful execution.

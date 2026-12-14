@@ -76,8 +76,8 @@ const parseConcatenatedBundle = (content: string) => {
     if (headerEndIdx === -1) break
 
     const header = content.substring(headerStartIdx, headerEndIdx).trim()
-    const pathMatch = header.match(/^(.*?)(?:\s+\(ID:\s*[^>]+\))?$/)
-    const rawPath = pathMatch ? pathMatch[1].trim() : header
+    const idIdx = header.endsWith(')') ? header.lastIndexOf('(ID:') : -1
+    const rawPath = idIdx !== -1 ? header.slice(0, idIdx).trim() : header
 
     // Strict Path Sanitization
     const cleanPath = rawPath
@@ -417,7 +417,8 @@ export const useFileProcessing = ({
         setImportProgress({ current: 0, total: uploadedFiles.length })
 
         const limit =
-          parseInt(String(maxFileLimit).replace(/["']/g, ''), 10) || 10000
+          Number.parseInt(String(maxFileLimit).replace(/["']/g, ''), 10) ||
+          10000
         if (uploadedFiles.length > limit) {
           setImportError(
             `Warning: You are attempting to concatenate over ${limit} files.`
@@ -455,7 +456,7 @@ export const useFileProcessing = ({
         await new Promise((resolve) => setTimeout(resolve, 50))
 
         const newFiles: FileItem[] = []
-        const newDirPaths = new Set<string>() // O(1) dedup for directory entries
+        const newDirPaths = new Set<string>() // O(1) dedupe for directory entries
         let lastRenderTime = Date.now()
         let fileReadTimeMs = 0
 
@@ -1235,7 +1236,10 @@ export const useFileProcessing = ({
             if (entry.isFile && 'file' in entry) {
               // Check max file limit before adding (halt immediately when exceeded)
               const limit =
-                parseInt(String(maxFileLimit).replace(/["']/g, ''), 10) || 10000
+                Number.parseInt(
+                  String(maxFileLimit).replace(/["']/g, ''),
+                  10
+                ) || 10000
               if (rawDroppedFiles.length > limit) {
                 setImportError(
                   `Warning: You are attempting to concatenate over ${limit} files.`

@@ -42,7 +42,9 @@ Concatenator implements a multi-layered defense to protect your local machine fr
   - **How it works**: The server reads a token from the `CONCATENATOR_API_TOKEN` environment variable (or `KEL_TEST_TOKEN` when `NODE_ENV=test` to guarantee deterministic E2E token isolation).
   - **Protection**: This prevents malicious websites or local bots from triggering filesystem operations on your machine via CSRF or simple automated probing. See the [API Security guide](./CONTRIBUTING.md#api-security) for instructions on generating and setting this token.
 - **Worker Sandboxing (`X-Worker-Id`)**: Each Playwright test worker (and each browser session) injects a numeric `X-Worker-Id` header. The server routes this header to a worker-specific `.concatenate-ignore` file, ensuring parallel sessions never corrupt shared server state.
-- **1 MB Payload Circuit Breaker**: The `POST /api/concatenate` controller enforces a strict 1 MB JSON body ceiling. Payloads exceeding this limit immediately trigger `req.destroy()` (TCP connection termination) and respond with `413 Payload Too Large` — preventing memory exhaustion and slow-loris style payload attacks.
+- **Payload Circuit Breakers**: The `POST /api/concatenate` controller enforces a 50 MB JSON body ceiling (`MAX_PAYLOAD_BYTES`) and `POST /api/ignore-list` enforces a 1 MB ceiling. Payloads exceeding these limits immediately trigger `req.destroy()` (TCP connection termination) and respond with `413 Payload Too Large` (or `400 Bad Request` on `/api/ignore-list`) — preventing memory exhaustion and slow-loris style payload attacks.
+- **Static Deployment Guard (`ApiClient.hasLocalBackend()`)**: When served from non-loopback static hosts (e.g., Vercel), client-side API calls (`/api/config`, `/api/ignore-list`, `/api/vfs`, `/api/pulse`, `/api/security-info`) are short-circuited so the browser never issues unauthenticated or 404-generating backend probes.
+- **PATH-Independent Subprocess Execution**: Build and CLI utilities avoid PATH-dependent executable lookups (`scripts/build-sea.js` invokes `tsx` through `process.execPath`, and `src/cli/cli-utils.ts` uses `/bin/ls`) to prevent PATH-hijacking vectors.
 
 ### 🖋️ Binary Integrity (Code Signing)
 
@@ -98,12 +100,13 @@ gh attestation verify ./concatenator-windows-x64.exe -o Kolla-Engineering-Labs
 
 The production server implements rate limiting to prevent abuse:
 
-| Endpoint           | Limit         | Window     |
-| ------------------ | ------------- | ---------- |
-| `/api/ignore-list` | 100 requests  | 15 minutes |
-| Static files       | 1000 requests | 1 minute   |
+| Endpoint           | Limit        | Window     |
+| ------------------ | ------------ | ---------- |
+| `/api/vfs`         | 120 requests | 1 minute   |
+| `/api/concatenate` | 100 requests | 1 minute   |
+| `/api/ignore-list` | 100 requests | 15 minutes |
 
-These limits are disabled in development mode for testing purposes.
+These limits are disabled in development mode for testing purposes (and can be overridden deterministically in test environments via `RATE_LIMIT_MAX_OVERRIDE`).
 
 ### Path Traversal Protection
 
@@ -148,4 +151,4 @@ We thank the security researchers and community members who have responsibly dis
 
 ---
 
-Last updated: 2026-08-19
+Last updated: 2026-12-14

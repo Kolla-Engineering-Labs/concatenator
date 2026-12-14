@@ -56,6 +56,7 @@ export const ModeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [, setVfsState] = React.useState<any>(null)
 
   const refreshVFS = useCallback(async () => {
+    if (!ApiClient.hasLocalBackend()) return
     try {
       const updatedTree = await ApiClient.fetchVFS()
       setVfsState(updatedTree)
@@ -69,6 +70,7 @@ export const ModeProvider: React.FC<{ children: React.ReactNode }> = ({
     let mounted = true
     const fetchFromServer = async () => {
       try {
+        if (!ApiClient.hasLocalBackend()) return
         const serverList = await ApiClient.getIgnoreList()
         if (mounted && Array.isArray(serverList)) {
           setIgnoreList((prev) => {

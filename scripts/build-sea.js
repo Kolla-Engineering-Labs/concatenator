@@ -4,7 +4,7 @@
  * Requires Node.js 22+
  */
 
-import { execFileSync, execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import {
   writeFileSync,
   existsSync,
@@ -50,9 +50,11 @@ function resolveNodePath() {
     }).trim()
 
     // Parse major version (v22.0.0 -> 22)
-    const majorVersion = parseInt(versionOutput.replace(/^v/, '').split('.')[0])
+    const majorVersion = Number.parseInt(
+      versionOutput.replace(/^v/, '').split('.')[0]
+    )
 
-    if (isNaN(majorVersion) || majorVersion < 22 || majorVersion > 24) {
+    if (Number.isNaN(majorVersion) || majorVersion < 22 || majorVersion > 24) {
       throw new Error(`Node.js 22-24 required, found ${versionOutput}`)
     }
 
@@ -88,10 +90,17 @@ if (!existsSync(seaDir)) mkdirSync(seaDir)
 // Step 0.5: Bundle Web Assets
 console.log('📦 Bundling Web Assets...')
 try {
-  execSync('npx tsx scripts/build-web-assets.ts', {
-    cwd: rootDir,
-    stdio: 'inherit',
-  })
+  execFileSync(
+    process.execPath,
+    [
+      join(rootDir, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+      'scripts/build-web-assets.ts',
+    ],
+    {
+      cwd: rootDir,
+      stdio: 'inherit',
+    }
+  )
 } catch (error) {
   console.error('❌ Failed to bundle web assets:', error.message)
   process.exit(1)
@@ -132,7 +141,7 @@ console.log('\n⚙️  Generating SEA config (Deterministic VFS)...')
  */
 function sortObjectKeys(obj) {
   return Object.keys(obj)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .reduce((acc, key) => {
       acc[key] = obj[key]
       return acc
@@ -153,7 +162,7 @@ const assets = {}
 const distAssetsDir = join(rootDir, 'dist')
 if (existsSync(distAssetsDir)) {
   const walk = (dir) => {
-    const files = readdirSync(dir).sort()
+    const files = readdirSync(dir).sort((a, b) => a.localeCompare(b))
     for (const file of files) {
       const fullPath = join(dir, file)
       const stats = statSync(fullPath)
@@ -179,7 +188,7 @@ if (existsSync(distAssetsDir)) {
 const publicWasmDir = join(rootDir, 'public', 'wasm')
 if (existsSync(publicWasmDir)) {
   const walkWasm = (dir) => {
-    const files = readdirSync(dir).sort()
+    const files = readdirSync(dir).sort((a, b) => a.localeCompare(b))
     for (const file of files) {
       const fullPath = join(dir, file)
       const stats = statSync(fullPath)

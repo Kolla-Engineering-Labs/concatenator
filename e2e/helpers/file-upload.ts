@@ -231,35 +231,3 @@ export class FileUploadHelper {
     await this.setFilesOnInput(files)
   }
 }
-
-/**
- * Creates a test directory structure on disk for file upload tests.
- * Returns the path to the created directory.
- */
-export function createTestDirectory(files: MockFile[]): string {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'concatenator-test-'))
-
-  for (const file of files) {
-    const filePath = path.join(tempDir, file.path)
-    const dir = path.dirname(filePath)
-
-    // Create nested directories
-    fs.mkdirSync(dir, { recursive: true })
-
-    // Write file content
-    fs.writeFileSync(filePath, file.content)
-  }
-
-  return tempDir
-}
-
-/**
- * Cleans up a test directory.
- */
-export function cleanupTestDirectory(dirPath: string): void {
-  try {
-    fs.rmSync(dirPath, { recursive: true, force: true })
-  } catch {
-    // Ignore cleanup errors
-  }
-}

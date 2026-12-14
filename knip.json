@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {
+      "ignore": ["src/cli/webAssets.ts", "src/web/path-shim.ts"]
+    },
+    "workbench-ui": {
+      "entry": ["src/main.tsx", "src/App.tsx"]
+    }
+  },
+  "ignoreDependencies": ["postject"],
+  "ignoreBinaries": ["gpg", "signtool", "spctl"]
+}

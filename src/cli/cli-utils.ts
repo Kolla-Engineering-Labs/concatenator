@@ -62,7 +62,7 @@ export function checkQuarantine(): void {
     if (isMocked) {
       isQuarantined = true
     } else {
-      const output = execFileSync('ls', ['-l@', exePath], {
+      const output = execFileSync('/bin/ls', ['-l@', exePath], {
         encoding: 'utf8',
         stdio: ['pipe', 'pipe', 'ignore'],
       })

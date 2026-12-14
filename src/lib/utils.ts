@@ -11,7 +11,7 @@ export function formatFileSize(bytes?: number): string {
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+  return Number.parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
 }
 
 export function estimateTokenCount(
@@ -42,29 +42,4 @@ export function isImageFile(fileName: string): boolean {
 
 export function isPdfFile(fileName: string): boolean {
   return fileName.toLowerCase().endsWith('.pdf')
-}
-
-export function isBinaryFile(fileName: string): boolean {
-  const binaryExtensions = [
-    '.zip',
-    '.tar',
-    '.gz',
-    '.rar',
-    '.7z',
-    '.db',
-    '.sqlite',
-    '.exe',
-    '.dll',
-    '.so',
-    '.dylib',
-    '.bin',
-    '.png',
-    '.jpg',
-    '.jpeg',
-    '.webp',
-    '.gif',
-    '.pdf',
-  ]
-  const lowerName = fileName.toLowerCase()
-  return binaryExtensions.some((ext) => lowerName.endsWith(ext))
 }

@@ -286,7 +286,7 @@ export interface IVFSAdapter {
  * @throws {SymlinkRejectedError} If any path component evaluates to a symbolic link.
  * @throws {PathTraversalError} If target path escapes boundary or contains null bytes.
  */
-export async function resolveAndJailAsync(
+async function resolveAndJailAsync(
   targetPath: string,
   rootDir: string,
   adapter?: IVFSAdapter

@@ -8,6 +8,7 @@ import { ApiClient } from '../src/web/services/ApiClient'
 // Mock ApiClient
 vi.mock('../src/web/services/ApiClient', () => ({
   ApiClient: {
+    hasLocalBackend: vi.fn(() => true),
     getIgnoreList: vi.fn(),
     updateIgnoreList: vi.fn(),
     getVfsState: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('../src/web/services/ApiClient', () => ({
 describe('ModeContext Coverage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(ApiClient.hasLocalBackend).mockReturnValue(true)
     localStorage.clear()
   })
 

@@ -4,6 +4,12 @@
  */
 
 export class ApiClient {
+  static hasLocalBackend(): boolean {
+    if (typeof window === 'undefined') return false
+    const host = window.location.hostname
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+  }
+
   private static getHeaders(
     extra: Record<string, string> = {}
   ): Record<string, string> {
@@ -140,6 +146,8 @@ export class ApiClient {
     progress: number
     active: boolean
   } | null> {
+    if (!this.hasLocalBackend()) return null
+
     const res = await fetch('/api/pulse', {
       headers: this.getHeaders(),
     })
@@ -165,6 +173,7 @@ export class ApiClient {
     buildHash: string
     fingerprint: string
   } | null> {
+    if (!this.hasLocalBackend()) return null
     const res = await fetch('/api/security/info', {
       headers: this.getHeaders(),
     })

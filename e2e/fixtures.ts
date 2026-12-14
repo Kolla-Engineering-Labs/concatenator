@@ -121,8 +121,8 @@ export const test = baseTest.extend<TestFixtures>({
     )
 
     // Mock /api/vfs to return an empty tree so tests start in a clean state
-    await page.route('**/api/vfs', (route) => {
-      route.fulfill({
+    await page.route('**/api/vfs', async (route) => {
+      await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
@@ -148,7 +148,7 @@ export { expect }
  * Default ignore list items for resetting the ignore list in tests.
  * Matches the default values from core constants.
  */
-export const DEFAULT_IGNORE_LIST = CORE_IGNORE_LIST
+const DEFAULT_IGNORE_LIST = CORE_IGNORE_LIST
 
 /**
  * Helper to reset the ignore list via API using the worker-specific context.

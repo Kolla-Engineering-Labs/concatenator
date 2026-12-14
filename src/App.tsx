@@ -255,6 +255,7 @@ export default function App() {
     let mounted = true
     const initWorkspace = async () => {
       try {
+        if (!ApiClient.hasLocalBackend()) return
         const config = await ApiClient.getConfig()
         if (
           mounted &&
@@ -375,7 +376,9 @@ export default function App() {
     <div className="relative flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans flex-col">
       {/* Sidebar Overlay */}
       {isSidebarOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close sidebar"
           data-testid="sidebar-backdrop"
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 lg:hidden animate-in fade-in duration-300"
           onClick={() => setSidebarOpen(false)}

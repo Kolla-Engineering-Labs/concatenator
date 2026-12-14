@@ -24,14 +24,16 @@ async function mergeCoverage() {
   let vitestCoverage: Record<string, unknown> | null = null
   if (fs.existsSync(vitestReportPath)) {
     try {
-      vitestCoverage = JSON.parse(fs.readFileSync(vitestReportPath, 'utf-8'))
-      coverageMap.merge(vitestCoverage)
+      vitestCoverage = JSON.parse(
+        fs.readFileSync(vitestReportPath, 'utf-8')
+      ) as Record<string, unknown>
+      if (vitestCoverage) {
+        coverageMap.merge(createCoverageMap(vitestCoverage))
+      }
       console.log('Successfully loaded Vitest coverage map.')
     } catch (err) {
       console.warn('Failed to parse Vitest coverage report:', err)
     }
-  } else {
-    console.warn('No Vitest coverage map found at:', vitestReportPath)
   }
 
   // 2. Merge Playwright page & worker reports
@@ -53,7 +55,7 @@ async function mergeCoverage() {
 
           // Extract base filename from Playwright coverage key
           const cleanKey = key
-            .replace(/\?.*$/, '')
+            .split('?')[0]
             .replace(/^https?:\/\/[^/]+/, '')
             .replace(/^\//, '')
           const baseName = path.basename(cleanKey)
@@ -79,7 +81,7 @@ async function mergeCoverage() {
 
           normalizedContent[targetPath] = fileCoverage
         }
-        coverageMap.merge(normalizedContent)
+        coverageMap.merge(createCoverageMap(normalizedContent))
         count++
       } catch (err) {
         console.warn(`Failed to parse Playwright coverage file ${file}:`, err)

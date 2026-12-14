@@ -129,7 +129,7 @@ graph LR
   - **Zero-Trust Token Auth**: Local Workbench server is protected by a unique API token (`CONCATENATOR_API_TOKEN`) to prevent CSRF and unauthorized LAN access.
   - **Code Signing**: All official binaries are signed for Windows (`signtool`) and macOS (`codesign`). For non-certified macOS builds, we provide [ad-hoc signing documentation](./docs/MACOS_SECURITY.md).
 - **Release Auditing**: Integrated `test:release` script to perform dry-run audits of release candidates, verifying PGP signatures and SHA256 integrity before distribution.
-- **Privacy-First Analytics**: Lightweight usage tracking via **PostHog** to help us improve the tool. All data is collected using privacy-preserving, anonymous profiles.
+- **Privacy-First Analytics**: Lightweight usage tracking via **PostHog** to help us improve the tool. All data is collected using privacy-preserving, anonymous profiles (`person_profiles: 'identified_only'`) and initialization is cleanly skipped when `VITE_PUBLIC_POSTHOG_KEY` is unset. Static web deployments also detect non-loopback hosts via `ApiClient.hasLocalBackend()` and suppress local `/api/*` probes automatically.
 
 ## Hardware Support
 
@@ -146,10 +146,10 @@ graph LR
 - **Frontend**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Tailwind CSS 4](https://tailwindcss.com/)
 - **Animations**: [Motion](https://motion.dev/) (`motion/react`)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Backend**: [Express](https://expressjs.com/) (Node.js 22+)
+- **Backend**: Native `node:http` API server (Node.js 22+)
 - **Build Tool**: [Vite 6](https://vitejs.dev/)
 - **Glob Matching**: [picomatch](https://github.com/micromatch/picomatch) (ESM-native, zero-dependency glob/path matcher powering `IgnoreEngine`)
-- **Utilities**: [JSZip](https://stuk.github.io/jszip/) for archive generation, [jsPDF](https://github.com/parallax/jsPDF) for PDF generation
+- **Utilities**: [JSZip](https://stuk.github.io/jszip/) for archive generation
 
 ### 🗺️ Architecture Map
 
