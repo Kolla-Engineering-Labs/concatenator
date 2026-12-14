@@ -15,10 +15,6 @@ const DEV_FINGERPRINT = 'dev-fingerprint'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '')
 
-  // Keep explicit union type to avoid ts suppression on plugin config.
-  const codecovLogLevel: 'debug' | 'info' =
-    mode === 'development' || !!env.CI ? 'debug' : 'info'
-
   // Load .secrets file if it exists (suppress dotenv logging)
   if (fs.existsSync('.secrets')) {
     const secretsResult = config({ path: '.secrets', debug: false })
@@ -110,7 +106,7 @@ export default defineConfig(({ mode }) => {
           useGitHubOIDC: true,
         },
         // Keep debug logs for development/CI; reduce noise in production builds
-        logLevel: codecovLogLevel,
+        debug: mode === 'development' || !!env.CI,
       }),
       visualizer({
         open: false,
@@ -176,8 +172,10 @@ export default defineConfig(({ mode }) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: {
         ignored: [
+          '**/coverage/**',
           '**/.concatenate-ignore',
           '**/.changeset/**',
+          '**/playwright-report/**',
           '**/test-results/**',
           '**/temp_ignore_files/**',
         ],
