@@ -147,12 +147,11 @@ src/
 
 e2e/                # End-to-end tests (Playwright)
 ├── *.spec.ts       # E2E test files
-├── fixtures/       # Custom test fixtures and apiContext helpers
-└── helpers/        # FileUploadHelper, sidebar helpers
+└── fixtures.ts     # Custom test fixtures and apiContext helpers
 
 tests/              # Unit tests (Vitest)
 ├── cli/
-│   ├── api_server.test.ts  # Integration tests for the Express API server (auth, CORS, streaming)
+│   ├── api_server.test.ts  # Integration tests for the native node:http API server (auth, CORS, streaming)
 │   └── cli.e2e.test.ts     # CLI E2E suite (concat, extract, validate, stdout, --help)
 └── *.test.ts
 ```

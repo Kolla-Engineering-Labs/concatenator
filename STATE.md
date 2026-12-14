@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
-**Current Version:** v0.9.7 (Release Candidate Pipeline)
-**Last Updated:** 2026-12-13
+**Current Version:** v0.9.8 (Release Candidate Pipeline)
+**Last Updated:** 2026-12-14
 
 ## Active Context & Architecture
 
@@ -25,6 +25,11 @@
   - Draft `SKILLS.md` as a machine-readable System Prompt instructing LLMs on Two-Key Verification, neutralized boundaries, and Pre-Matter manifest parsing.
 
 ## Recently Completed Milestones (Stable - Do Not Revisit)
+
+- **Static Deployment API Guard, SonarQube Remediation & Vite/Test Hygiene (`src/web/services/ApiClient.ts`, `src/App.tsx`, `src/web/context/ModeContext.tsx`, `src/web/hooks/useHeartbeat.ts`, `src/main.tsx`, `scripts/build-sea.js`, `vite.config.ts`, `tests/`):**
+  - **Static Deployment Local-Backend Guard (`ApiClient.ts`, `App.tsx`, `ModeContext.tsx`, `useHeartbeat.ts`):** Added `ApiClient.hasLocalBackend()` loopback detection to short-circuit `getPulse()`, `getSecurityInfo()`, `/api/config`, `/api/ignore-list`, and `/api/vfs` calls on static deployments, preventing 404s and console noise. Mocked `ApiClient.hasLocalBackend` in `tests/context_coverage.test.tsx`.
+  - **SonarQube Security & Quality Hardening (`main.tsx`, `build-sea.js`, `merge-coverage.ts`, `cli-utils.ts`, `engine.ts`, `utils.ts`, `App.tsx`, `useFileProcessing.ts`, `e2e/fixtures.ts`):** Guarded `posthog.init()` when `VITE_PUBLIC_POSTHOG_KEY` is unset; eliminated PATH-dependent subprocess execution (`process.execPath` for `tsx`, `/bin/ls` in `cli-utils.ts`); resolved regex backtracking hotspots; replaced clickable sidebar backdrop `div` with a native `<button>`; awaited `route.fulfill()` in E2E fixtures; and standardized `Number.parseInt`/`Number.parseFloat`/`Number.isNaN` and `localeCompare` sorting.
+  - **Vite Watcher & Test Stability (`vite.config.ts`, `tests/cli/concatenate_controller.test.ts`):** Added `server.watch.ignored` patterns for `coverage`, `test-results`, `playwright-report`, and `.concatenate-ignore*` to stop Vite full-page reloads during parallel E2E runs; replaced unsupported `@codecov/vite-plugin` `logLevel` with `debug`; and stubbed EventEmitter methods (`once`, `emit`, `removeListener`) on mock `ServerResponse` objects in `concatenate_controller.test.ts`.
 
 - **Repository Hygiene, Knip Dead-Code Eradication & Dependency Pruning (`knip.json`, `package.json`, `scripts/merge-coverage.ts`, `src/core/`, `e2e/`, `workbench-ui/`):**
   - **Knip Workspace Configuration (`knip.json`):** Established root `knip.json` covering the root and `workbench-ui` workspaces, ignoring Vite-aliased/auto-generated files (`src/cli/webAssets.ts`, `src/web/path-shim.ts`), `postject` (invoked via CLI path), and OS binaries (`gpg`, `signtool`, `spctl`), achieving 0 Knip findings across dependencies, exports, types, binaries, and files.

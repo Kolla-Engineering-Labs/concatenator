@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.9.8] - 2026-12-14
+
+### Patch Changes
+
+- ### Repository Hygiene, Security Hardening & Static Deployment Fixes
+  - **Static Deployment Local-Backend Guards:**
+    - Added `ApiClient.hasLocalBackend()` to detect `localhost` / loopback hosts and short-circuit `getPulse()`, `getSecurityInfo()`, `/api/config`, `/api/ignore-list`, and `/api/vfs` requests when running as a static web deployment (e.g., Vercel), eliminating 404 responses and browser console errors.
+  - **SonarQube Security, Accessibility & Quality Remediation:**
+    - Guarded `posthog.init()` in `src/main.tsx` when `VITE_PUBLIC_POSTHOG_KEY` is unset to prevent unconfigured telemetry initialization errors.
+    - Eliminated PATH-dependent subprocess execution in `scripts/build-sea.js` (invoking `tsx` via `process.execPath`) and `src/cli/cli-utils.ts` (using `/bin/ls`).
+    - Resolved regex backtracking hotspots across `src/core/engine.ts`, `scripts/merge-coverage.ts`, and `src/web/features/concatenator/hooks/useFileProcessing.ts`.
+    - Replaced the clickable sidebar backdrop `<div>` in `src/App.tsx` with a native `<button>` for accessibility compliance.
+    - Standardized `Number.parseInt`, `Number.parseFloat`, `Number.isNaN`, and `localeCompare` sorting across build scripts, utilities, and React hooks.
+  - **Dead-Code Elimination & Dependency Pruning (Knip):**
+    - Added root `knip.json` spanning root and `workbench-ui` workspaces with zero findings.
+    - Pruned unused dependencies (`fflate`, `jspdf`, `@types/jspdf`, `@types/jszip`, `autoprefixer`, `lint-staged`, `tree-sitter-typescript`, and legacy `@typescript-eslint/*` packages), explicitly declared `@eslint/js` and `istanbul-lib-*` devDependencies, and removed obsolete worker stubs, duplicate contracts, and unused E2E/CSS files.
+  - **Dev Tooling & Test Stability:**
+    - Configured `server.watch.ignored` in `vite.config.ts` to ignore `coverage`, `test-results`, `playwright-report`, and `.concatenate-ignore*` so parallel Playwright E2E runs no longer trigger full-page Vite reloads.
+    - Replaced the unsupported `logLevel` option on `@codecov/vite-plugin` with `debug`.
+    - Fixed `istanbul-lib-coverage` strict typing in `scripts/merge-coverage.ts` via `createCoverageMap()`, awaited `route.fulfill()` in `e2e/fixtures.ts`, and stubbed EventEmitter methods (`once`, `emit`, `removeListener`) on mock `ServerResponse` objects in `tests/cli/concatenate_controller.test.ts`.
+  - **Documentation Synchronization:**
+    - Updated `ARCHITECT.md`, `CONTRIBUTING.md`, `README.md`, `SECURITY.md`, and `STATE.md` to reflect the native `node:http` API server, updated payload/rate-limit guardrails, static-deployment API short-circuiting, and pruned repository structure.
+
 ## [0.9.7] - 2026-09-05
 
 ### Patch Changes
