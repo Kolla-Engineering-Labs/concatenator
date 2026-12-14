@@ -214,7 +214,7 @@ export function validateConcatenation(
 
     // If no session ID captured by regex, check if it's embedded in the path
     if (!markerSessionId) {
-      const sessionMatch = rawPath.match(/\s*\(ID:\s*([a-zA-Z0-9]+)\s*\)$/i)
+      const sessionMatch = rawPath.match(/\(ID:\s*([a-zA-Z0-9]+)\s*\)$/i)
       if (sessionMatch) {
         markerSessionId = sessionMatch[1]
         path = rawPath.substring(0, rawPath.indexOf('(ID:')).trim()

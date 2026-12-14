@@ -55,7 +55,7 @@ async function mergeCoverage() {
 
           // Extract base filename from Playwright coverage key
           const cleanKey = key
-            .replace(/\?.*$/, '')
+            .split('?')[0]
             .replace(/^https?:\/\/[^/]+/, '')
             .replace(/^\//, '')
           const baseName = path.basename(cleanKey)

@@ -121,8 +121,8 @@ export const test = baseTest.extend<TestFixtures>({
     )
 
     // Mock /api/vfs to return an empty tree so tests start in a clean state
-    await page.route('**/api/vfs', (route) => {
-      route.fulfill({
+    await page.route('**/api/vfs', async (route) => {
+      await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({

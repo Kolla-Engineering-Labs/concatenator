@@ -320,6 +320,7 @@ describe('useFileProcessing Coverage Booster', () => {
     })
 
     // If we call it again while processing is true (though it's sync in this mock)
+    expect(result.current.isProcessing).toBe(false)
   })
 
   it('handleConcatenate sets download extension dynamically to .xml when outputFormat is xml', async () => {
