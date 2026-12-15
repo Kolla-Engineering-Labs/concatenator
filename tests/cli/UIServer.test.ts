@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { UIServer, UIServerFileSystem } from '../../src/core/UIServer'
+import { UIServer, UIServerFileSystem } from '../../src/cli/UIServer'
 import { writeFileSync, rmSync, mkdtempSync } from 'node:fs'
 import { join } from 'path'
 import { tmpdir } from 'os'

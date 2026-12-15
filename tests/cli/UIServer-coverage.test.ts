@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { UIServer } from '../../src/core/UIServer'
+import { UIServer } from '../../src/cli/UIServer'
 import {
   writeFileSync,
   rmSync,
