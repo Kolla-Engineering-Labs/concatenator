@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { useWorkbench } from '../hooks/useWorkbench'
 import { Zap, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { ApiClient } from '../services/ApiClient'
 
 interface StatusBarProps {
   totalTokens: number
@@ -25,6 +26,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   wasEverConnected = false,
 }) => {
   const { tokenBudget, setTokenBudget, setTokenModel } = useWorkbench()
+  const isBrowserMode = !ApiClient.hasLocalBackend()
 
   const saturation = useMemo(() => {
     if (tokenBudget === 0) return 0
@@ -101,13 +103,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   : 'No CLI server'
           }
         >
-          {isConnected === null && (
+          {isBrowserMode ? (
+            <span
+              className="block h-2 w-2 min-w-[8px] min-h-[8px] rounded-full bg-sky-500 shrink-0"
+              data-testid="browser-mode-dot"
+            />
+          ) : isConnected === null ? (
             <span className="block h-2 w-2 min-w-[8px] min-h-[8px] rounded-full bg-slate-400 animate-pulse shrink-0" />
-          )}
-          {isConnected === true && (
+          ) : isConnected === true ? (
             <span className="block h-2 w-2 min-w-[8px] min-h-[8px] rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          )}
-          {isConnected === false && (
+          ) : (
             <span
               className="block h-2 w-2 min-w-[8px] min-h-[8px] rounded-full bg-amber-500 shrink-0"
               data-testid="heartbeat-dot-amber"
@@ -117,13 +122,15 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             className="opacity-60 leading-none"
             data-testid="heartbeat-status"
           >
-            {isConnected === null
-              ? 'Checking…'
-              : isConnected
-                ? 'Connected'
-                : wasEverConnected
-                  ? 'Reconnecting…'
-                  : 'No server'}
+            {isBrowserMode
+              ? 'Browser Mode • Zero Upload'
+              : isConnected === null
+                ? 'Checking…'
+                : isConnected
+                  ? 'Connected'
+                  : wasEverConnected
+                    ? 'Reconnecting…'
+                    : 'No server'}
           </span>
         </div>
         <div className="flex items-center gap-2">
