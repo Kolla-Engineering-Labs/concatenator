@@ -907,10 +907,10 @@ describe('useFileProcessing Coverage Booster', () => {
     await readerStarted
 
     // Cancel aborts the hanging reader via onabort and resolves uploadPromise
-    act(() => {
+    await act(async () => {
       result.current.cancelProcessing()
+      await uploadPromise
     })
-    await uploadPromise
     expect(result.current.isProcessing).toBe(false)
   })
 
