@@ -13,6 +13,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/static-vercel-parity.spec.ts',
 
   /* Base URL for all navigation */
   use: {

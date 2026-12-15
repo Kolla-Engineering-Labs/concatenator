@@ -36,6 +36,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:headed": "playwright test --headed",
+    "test:e2e:static": "npm run build && npx playwright test --config=playwright.static.config.ts",
     "build:exe": "npx tsx scripts/build-sea.js",
     "build:sea": "npm run wasm:copy && npm run build:exe",
     "build:manifest": "node scripts/generate-manifest.js",
