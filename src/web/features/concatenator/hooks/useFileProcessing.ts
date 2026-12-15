@@ -5,7 +5,11 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import JSZip from 'jszip'
-import type { FileItem, ValidationResult } from '../../../../core/types'
+import type {
+  FileItem,
+  OutputFormat,
+  ValidationResult,
+} from '../../../../core/types'
 import type { HydratedFile } from '../../../../core/VFSHydrator'
 import { AppMode } from '../../../types/workbench'
 import type { Absorption } from '../../../../core/reconciler'
@@ -19,8 +23,8 @@ import { ApiClient } from '../../../services/ApiClient'
 import { ConcatenationBuilder } from '../../../../core/builder/builder'
 
 export interface ExecutionMatrix {
-  format?: 'markdown' | 'xml' | 'text' | 'pdf'
-  outputFormat?: 'markdown' | 'xml' | 'text' | 'pdf'
+  format?: OutputFormat
+  outputFormat?: OutputFormat
   neutralize?: boolean
   manifest?: boolean
   stripComments?: boolean
@@ -1482,7 +1486,7 @@ export const useFileProcessing = ({
   const handleExport = useCallback(
     async (
       configMatrixOrFiles?: ExecutionMatrix | FileItem[],
-      formatOverride?: 'markdown' | 'xml' | 'text' | 'pdf'
+      formatOverride?: OutputFormat
     ) => {
       setIsProcessing(true)
       try {
@@ -1502,9 +1506,6 @@ export const useFileProcessing = ({
         } else if (outputFormat === 'text') {
           extension = 'txt'
           mimeType = 'text/plain;charset=utf-8'
-        } else if (outputFormat === 'pdf') {
-          extension = 'pdf'
-          mimeType = 'application/pdf'
         }
         let filename = `concatenator-export-${Date.now()}.${extension}`
         let blob: Blob

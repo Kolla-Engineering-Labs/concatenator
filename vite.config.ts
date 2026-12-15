@@ -224,10 +224,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes('html2canvas') || id.includes('dompurify')) {
               return 'vendor-utils'
             }
-            // 5. Move jsPDF to its own chunk (it's huge)
-            if (id.includes('node_modules/jspdf')) {
-              return 'vendor-jspdf'
-            }
           },
         },
       },

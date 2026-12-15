@@ -159,7 +159,7 @@ describe('Node 22 Execution Boundary API Server', () => {
     })
 
     expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('text/markdown')
+    expect(res.headers.get('Content-Type')).toBe('text/markdown; charset=utf-8')
     expect(res.headers.get('X-Kolla-Stream')).toBe('active')
     const bodyText = await res.text()
     expect(bodyText).toContain('FILE_START: test1.ts')

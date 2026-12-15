@@ -6,7 +6,7 @@
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import * as fs from 'node:fs'
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import {
   createConcatenationStream,
   ExecutionMatrixPayload,
@@ -15,14 +15,35 @@ import {
 import { SecurityViolation } from '../../../core/errors.js'
 import { IgnoreEngine } from '../../../core/ignore/IgnoreEngine.js'
 import { UnifiedCrawler } from '../../../core/Crawler.js'
-import { DEFAULT_IGNORE_LIST } from '../../../core/constants.js'
+import {
+  DEFAULT_IGNORE_LIST,
+  OUTPUT_FORMATS,
+  OUTPUT_FORMAT_EXTENSIONS,
+} from '../../../core/constants.js'
+import type { OutputFormat } from '../../../core/types.js'
+
+const OUTPUT_FORMAT_CONTENT_TYPES: Record<OutputFormat, string> = {
+  text: 'text/plain; charset=utf-8',
+  markdown: 'text/markdown; charset=utf-8',
+  xml: 'application/xml; charset=utf-8',
+}
+
+const isSupportedOutputFormat = (value: unknown): value is OutputFormat =>
+  typeof value === 'string' &&
+  (OUTPUT_FORMATS as readonly string[]).includes(value)
+
+const isWithinBoundary = (root: string, target: string): boolean => {
+  const rel = relative(root, target)
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+}
+
 interface TargetPayload {
   path: string
   content?: string
 }
 
 interface ClientMatrixPayload {
-  outputFormat?: 'markdown' | 'xml' | 'text' | 'pdf'
+  outputFormat?: OutputFormat | string
   enableNeutralization?: boolean
   injectManifest?: boolean
   targets?: (string | TargetPayload)[]
@@ -88,6 +109,18 @@ export const handleConcatenate = async (
     >(req)
 
     const matrixPayload = body.matrix || body
+    const rawFormat = matrixPayload.outputFormat ?? 'markdown'
+    if (!isSupportedOutputFormat(rawFormat)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          error: `Unsupported outputFormat '${String(rawFormat)}'. Allowed: ${OUTPUT_FORMATS.join(', ')}`,
+        })
+      )
+      return
+    }
+    const outputFormat: OutputFormat = rawFormat
+
     const targets = matrixPayload.targets || body.targets || []
     const targetDir = resolve(targetDirectory || process.cwd())
 
@@ -119,14 +152,14 @@ export const handleConcatenate = async (
           })
         } else {
           // VFS Mode: Read from the local disk boundary
-          if (!fullPath.startsWith(resolvedRoot)) {
+          if (!isWithinBoundary(resolvedRoot, fullPath)) {
             console.warn(`[SECURITY] Path traversal blocked: ${targetPath}`)
             continue
           }
 
           if (fs.existsSync(fullPath)) {
-            const stat = fs.statSync(fullPath)
-            if (stat.isFile()) {
+            const stat = fs.lstatSync(fullPath)
+            if (!stat.isSymbolicLink() && stat.isFile()) {
               const modeStr = (stat.mode & 0o777).toString(8).padStart(4, '0')
               streamFiles.push({ path: safePath, fullPath, mode: modeStr })
             }
@@ -146,31 +179,27 @@ export const handleConcatenate = async (
 
       for (const entry of entries) {
         if (entry.kind === 'file' && entry.status === 'included') {
-          const stat = fs.statSync(entry.fullPath)
-          const modeStr = (stat.mode & 0o777).toString(8).padStart(4, '0')
-          streamFiles.push({
-            path: entry.path,
-            fullPath: entry.fullPath,
-            mode: modeStr,
-          })
+          const stat = fs.lstatSync(entry.fullPath)
+          if (!stat.isSymbolicLink() && stat.isFile()) {
+            const modeStr = (stat.mode & 0o777).toString(8).padStart(4, '0')
+            streamFiles.push({
+              path: entry.path,
+              fullPath: entry.fullPath,
+              mode: modeStr,
+            })
+          }
         }
       }
     }
 
     const matrix: ExecutionMatrixPayload = {
-      outputFormat: matrixPayload.outputFormat === 'xml' ? 'xml' : 'markdown',
+      outputFormat: outputFormat === 'xml' ? 'xml' : 'markdown',
       enableNeutralization: Boolean(matrixPayload.enableNeutralization),
       injectManifest: true,
     }
 
     const webStream = createConcatenationStream(streamFiles, matrix)
-    const outputFormat = matrixPayload.outputFormat || 'markdown'
-
-    let extension = 'md'
-    if (outputFormat === 'xml') extension = 'xml'
-    else if (outputFormat === 'text') extension = 'txt'
-    else if (outputFormat === 'pdf') extension = 'pdf'
-
+    const extension = OUTPUT_FORMAT_EXTENSIONS[outputFormat]
     const filename = `concatenator-export-${Date.now()}.${extension}`
 
     res.statusCode = 200
@@ -179,10 +208,7 @@ export const handleConcatenate = async (
       'X-Kolla-Stream, Content-Disposition'
     )
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
-    res.setHeader(
-      'Content-Type',
-      outputFormat === 'xml' ? 'application/xml' : 'text/markdown'
-    )
+    res.setHeader('Content-Type', OUTPUT_FORMAT_CONTENT_TYPES[outputFormat])
     res.setHeader('Transfer-Encoding', 'chunked')
     res.setHeader('X-Kolla-Stream', 'active')
 

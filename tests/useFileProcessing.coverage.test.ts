@@ -658,7 +658,7 @@ describe('useFileProcessing Coverage Booster', () => {
   // handleFileUpload & processUploadedFiles
   // ==========================================
 
-  it('handles file uploads: oversized (>30MB), image/PDF ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedupe reconciliation', async () => {
+  it('handles file uploads: oversized (>30MB), image ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedupe reconciliation', async () => {
     restoreReader = installMockFileReader((blob) => {
       const f = blob as File
       return f.name === 'broken.ts' ? 'error' : 'success'
@@ -1240,7 +1240,7 @@ describe('useFileProcessing Coverage Booster', () => {
   // handleExport / handleConcatenate Extended Paths
   // ==========================================
 
-  it('handles ExecutionMatrix object input, text/pdf extensions, Content-Disposition header rewrite, and HTTP error responses', async () => {
+  it('handles ExecutionMatrix object input, text extensions, Content-Disposition header rewrite, and HTTP error responses', async () => {
     window.URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-export')
     window.URL.revokeObjectURL = vi.fn()
 
@@ -1286,19 +1286,7 @@ describe('useFileProcessing Coverage Booster', () => {
     })
     expect(downloads).toContain('custom-bundle.txt')
 
-    // 2. ExecutionMatrix with outputFormat: 'pdf'
-    vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
-      ok: true,
-      headers: new Headers(),
-      blob: async () => new Blob(['pdf']),
-    } as unknown as Response)
-
-    await act(async () => {
-      await result.current.handleConcatenate({ outputFormat: 'pdf' })
-    })
-    expect(downloads[1]).toMatch(/\.pdf$/)
-
-    // 3. Non-OK response with JSON error payload
+    // 2. Non-OK response with JSON error payload
     vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
       ok: false,
       status: 422,
@@ -1310,7 +1298,7 @@ describe('useFileProcessing Coverage Booster', () => {
     })
     expect(result.current.importError).toBe('Invalid matrix payload')
 
-    // 4. Non-OK response where response.json() rejects -> falls back to 'Export failed'
+    // 3. Non-OK response where response.json() rejects -> falls back to 'Export failed'
     vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
       ok: false,
       status: 502,

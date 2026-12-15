@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { OUTPUT_FORMATS } from './constants'
+
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number]
+
 export type IgnoreSource = 'default' | 'file' | 'session' | 'manual override'
 
 export type FileStatus = 'included' | 'ignored' | 'rejected'
@@ -39,7 +43,6 @@ export interface TreeItem {
 }
 
 export type AppMode = 'concatenate' | 'deconcatenate'
-export type OutputFormat = 'text' | 'markdown' | 'xml' | 'pdf'
 
 /**
  * Result of validating a concatenated content string
