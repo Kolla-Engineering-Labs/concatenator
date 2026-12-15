@@ -75,8 +75,12 @@ describe('StatusBar', () => {
     })
 
     const input = screen.getByPlaceholderText('Budget')
-    fireEvent.keyDown(input, { key: '.', charCode: 46, keyCode: 46 })
-    // Just hitting the line for coverage
+    const allowed = fireEvent.keyDown(input, {
+      key: '.',
+      charCode: 46,
+      keyCode: 46,
+    })
+    expect(allowed).toBe(false)
   })
 
   it('shows "Browser Mode • Zero Upload" when running without a local backend', () => {

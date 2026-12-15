@@ -74,9 +74,17 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
           isTouchDevice && !isProcessing && 'active:scale-95 cursor-pointer'
         )}
         data-testid="upload-zone-container"
+        role="button"
+        tabIndex={0}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onClick={handleContainerClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            handleContainerClick()
+          }
+        }}
       >
         {isProcessing ? (
           <div
