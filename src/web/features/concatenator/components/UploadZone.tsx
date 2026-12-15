@@ -5,10 +5,12 @@
 
 import React, { useRef } from 'react'
 import { motion } from 'motion/react'
-import { Maximize2, Minimize2, X, Ban, Upload } from 'lucide-react'
+import { Maximize2, Minimize2, X, Ban, Upload, Sparkles } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import type { AppMode } from '../../../../core/types'
 import { useTouchDevice } from '../../../hooks/useTouchDevice'
+import { ApiClient } from '../../../services/ApiClient'
+import { createSampleProjectFiles } from '../utils/sampleProject'
 
 interface UploadZoneProps {
   isProcessing: boolean
@@ -40,6 +42,18 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
 }) => {
   const isTouchDevice = useTouchDevice()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const isBrowserMode = !ApiClient.hasLocalBackend()
+
+  const handleLoadSampleProject = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const files = createSampleProjectFiles()
+    const syntheticEvent = {
+      target: { files, value: '' },
+      preventDefault: () => {},
+    } as unknown as React.ChangeEvent<HTMLInputElement>
+    handleFileUpload(syntheticEvent)
+  }
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -218,6 +232,20 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                           : 'or click to browse your file system'}
                       </motion.p>
                     )}
+
+                    {isBrowserMode &&
+                      !isDropzoneMinimized &&
+                      appMode === 'concatenate' && (
+                        <button
+                          type="button"
+                          onClick={handleLoadSampleProject}
+                          data-testid="load-sample-project-btn"
+                          className="relative z-20 mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 shadow-sm transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Load Sample Project
+                        </button>
+                      )}
                   </motion.div>
                 </>
               )}
