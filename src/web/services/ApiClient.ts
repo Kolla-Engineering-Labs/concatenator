@@ -36,22 +36,23 @@ export class ApiClient {
       )
     }
 
-    const res = await fetch('/api/concatenate', {
-      method: 'POST',
-      headers: this.getHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(config),
-    })
+    let res: Response
+    try {
+      res = await fetch('/api/concatenate', {
+        method: 'POST',
+        headers: this.getHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(config),
+      })
+    } catch (err) {
+      const detail =
+        err instanceof Error && err.message ? ` (${err.message})` : ''
+      throw new Error(
+        `Cannot reach the local Concatenator server${detail}. Ensure "concatenator ui" is still running and try again.`
+      )
+    }
 
     if (!res.ok) {
-      let errorMessage = `Concatenation failed: ${res.statusText}`
-      try {
-        const errorJson = await res.json()
-        if (errorJson?.error) errorMessage = errorJson.error
-        else if (errorJson?.message) errorMessage = errorJson.message
-      } catch {
-        // Non-JSON error response fallback
-      }
-      throw new Error(errorMessage)
+      throw new Error(await this.formatConcatenateError(res))
     }
 
     // KEL Protocol Signature Verification
@@ -63,6 +64,48 @@ export class ApiClient {
     }
 
     return res
+  }
+
+  private static async formatConcatenateError(res: Response): Promise<string> {
+    let serverDetail = ''
+    try {
+      const rawBody = (await res.text()).trim()
+      if (rawBody) {
+        try {
+          const parsed = JSON.parse(rawBody)
+          serverDetail = parsed?.error || parsed?.message || ''
+        } catch {
+          // Use plain-text body if it isn't an HTML error page
+          if (!rawBody.startsWith('<')) {
+            serverDetail = rawBody.slice(0, 200)
+          }
+        }
+      }
+    } catch {
+      // Body unreadable; fall through to status-based guidance
+    }
+
+    if (serverDetail) {
+      return `Concatenation failed (HTTP ${res.status}): ${serverDetail}`
+    }
+
+    const statusHints: Record<number, string> = {
+      400: 'Invalid export configuration or file selection. Check your selected files and ignore patterns.',
+      401: 'Local session token is missing or expired. Restart "concatenator ui" to refresh your session.',
+      403: 'Access denied by the local server. Verify file permissions or restart "concatenator ui".',
+      404: 'Local concatenation endpoint not found. Ensure the CLI server is running.',
+      413: 'Selected files exceed the server payload limit. Exclude large directories or reduce your selection.',
+      500: 'Internal server error while bundling files. Check the terminal running "concatenator" for details.',
+      502: 'Local server proxy error. Ensure the Concatenator CLI process is running.',
+      503: 'Local server is temporarily unavailable. Wait a moment and try again.',
+    }
+
+    const hint =
+      statusHints[res.status] ||
+      res.statusText ||
+      'Unexpected server error. Check the terminal running "concatenator" for details.'
+
+    return `Concatenation failed (HTTP ${res.status}): ${hint}`
   }
 
   static async concatenate(matrix: {

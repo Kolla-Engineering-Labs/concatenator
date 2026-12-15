@@ -241,6 +241,10 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       ;(req as any).headers = {}
 
       const chunks: Buffer[] = []
+      let resolveEnd!: () => void
+      const ended = new Promise<void>((resolve) => {
+        resolveEnd = resolve
+      })
       const res = {
         statusCode: 200,
         headersSent: false,
@@ -256,6 +260,7 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
             chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
           }
           ;(res as any).writableEnded = true
+          resolveEnd()
         }),
         on: vi.fn(),
         once: vi.fn(),
@@ -264,7 +269,7 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       } as unknown as http.ServerResponse
 
       await handleConcatenate(req, res, undefined, tmpDir)
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await ended
 
       const output = Buffer.concat(chunks).toString('utf-8')
       expect(output).toContain('crawled.ts')

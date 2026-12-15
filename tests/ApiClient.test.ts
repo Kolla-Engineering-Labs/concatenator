@@ -283,14 +283,8 @@ describe('ApiClient', () => {
       consoleWarnSpy.mockRestore()
     })
 
-    it('throws error on non-ok response with fallback statusText', async () => {
-      vi.mocked(fetch).mockResolvedValue({
-        ok: false,
-        statusText: 'Internal Server Error',
-        json: async () => {
-          throw new Error('Not JSON')
-        },
-      } as unknown as Response)
+    it('throws actionable error on network failure when server is unreachable', async () => {
+      vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'))
 
       const matrix = {
         outputFormat: 'markdown' as const,
@@ -299,15 +293,17 @@ describe('ApiClient', () => {
       }
 
       await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
-        'Concatenation failed: Internal Server Error'
+        'Cannot reach the local Concatenator server (Failed to fetch). Ensure "concatenator ui" is still running and try again.'
       )
     })
 
-    it('throws error with backend error message from JSON', async () => {
+    it('throws error with backend error field from JSON', async () => {
       vi.mocked(fetch).mockResolvedValue({
         ok: false,
+        status: 403,
         statusText: 'Forbidden',
-        json: async () => ({ error: 'Zero-Trust Perimeter Violation' }),
+        text: async () =>
+          JSON.stringify({ error: 'Zero-Trust Perimeter Violation' }),
       } as unknown as Response)
 
       const matrix = {
@@ -317,7 +313,96 @@ describe('ApiClient', () => {
       }
 
       await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
-        'Zero-Trust Perimeter Violation'
+        'Concatenation failed (HTTP 403): Zero-Trust Perimeter Violation'
+      )
+    })
+
+    it('throws error with backend message field from JSON', async () => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText: '',
+        text: async () =>
+          JSON.stringify({ message: 'No readable files found' }),
+      } as unknown as Response)
+
+      const matrix = {
+        outputFormat: 'markdown' as const,
+        enableNeutralization: true,
+        injectManifest: false,
+      }
+
+      await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
+        'Concatenation failed (HTTP 400): No readable files found'
+      )
+    })
+
+    it('surfaces plain-text error bodies when response is not JSON', async () => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: '',
+        text: async () => 'ENOSPC: no space left on device',
+      } as unknown as Response)
+
+      const matrix = {
+        outputFormat: 'markdown' as const,
+        enableNeutralization: true,
+        injectManifest: false,
+      }
+
+      await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
+        'Concatenation failed (HTTP 500): ENOSPC: no space left on device'
+      )
+    })
+
+    it('ignores HTML error pages and falls back to status-specific guidance', async () => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: false,
+        status: 502,
+        statusText: '',
+        text: async () => '<html><body>502 Bad Gateway</body></html>',
+      } as unknown as Response)
+
+      const matrix = {
+        outputFormat: 'markdown' as const,
+        enableNeutralization: true,
+        injectManifest: false,
+      }
+
+      await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
+        'Concatenation failed (HTTP 502): Local server proxy error. Ensure the Concatenator CLI process is running.'
+      )
+    })
+
+    it('falls back to statusText or generic guidance for unmapped status codes and unreadable bodies', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 418,
+        statusText: "I'm a teapot",
+        text: async () => {
+          throw new Error('Stream already consumed')
+        },
+      } as unknown as Response)
+
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 599,
+        statusText: '',
+        text: async () => '',
+      } as unknown as Response)
+
+      const matrix = {
+        outputFormat: 'markdown' as const,
+        enableNeutralization: true,
+        injectManifest: false,
+      }
+
+      await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
+        "Concatenation failed (HTTP 418): I'm a teapot"
+      )
+      await expect(ApiClient.concatenate(matrix)).rejects.toThrow(
+        'Concatenation failed (HTTP 599): Unexpected server error. Check the terminal running "concatenator" for details.'
       )
     })
   })
