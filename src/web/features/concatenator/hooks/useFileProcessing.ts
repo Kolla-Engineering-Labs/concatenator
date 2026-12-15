@@ -21,6 +21,9 @@ import {
 } from '../../../../lib/utils'
 import { ApiClient } from '../../../services/ApiClient'
 import { ConcatenationBuilder } from '../../../../core/builder/builder'
+import { Neutralizer } from '../../../../core/shared/Neutralizer'
+
+const neutralizer = new Neutralizer()
 
 export interface ExecutionMatrix {
   format?: OutputFormat
@@ -132,6 +135,11 @@ const parseConcatenatedBundle = (content: string) => {
       result.foundAny = true
     }
   }
+
+  result.files = result.files.map((file) => ({
+    ...file,
+    content: neutralizer.unneutralize(file.content),
+  }))
 
   return result
 }

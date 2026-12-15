@@ -1486,4 +1486,67 @@ describe('useFileProcessing Coverage Booster', () => {
       clickSpy.mockRestore()
     }
   })
+
+  it('un-neutralizes escaped backticks and KEL markers during web de-concatenation and ZIP export', async () => {
+    window.URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-zip-url')
+    window.URL.revokeObjectURL = vi.fn()
+    vi.spyOn(JSZip.prototype, 'generateAsync').mockResolvedValue(
+      new Blob(['zip-bytes'])
+    )
+    const zipFileSpy = vi.spyOn(JSZip.prototype, 'file')
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.DECONCATENATE,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    const neutralizedBundle = [
+      '<<<<< FILE_START: docs/guide.md >>>>>',
+      '# Guide',
+      '\\`\\`\\`ts',
+      'const x = 1',
+      '\\`\\`\\`',
+      '\\<<<<< NESTED_MARKER \\>>>>>',
+      '<<<<< FILE_END >>>>>',
+      '<<<<< FILE_START: src/plain.ts >>>>>',
+      'export const y = 2',
+      '<<<<< FILE_END >>>>>',
+    ].join('\n')
+
+    await act(async () => {
+      await result.current.handleDeconcatenate([
+        {
+          name: 'bundle.txt',
+          path: 'bundle.txt',
+          kind: 'file',
+          size: neutralizedBundle.length,
+          type: 'text/plain',
+          content: neutralizedBundle,
+        },
+      ])
+    })
+
+    const expectedGuide = [
+      '# Guide',
+      '```ts',
+      'const x = 1',
+      '```',
+      '<<<<< NESTED_MARKER >>>>>',
+    ].join('\n')
+
+    expect(zipFileSpy).toHaveBeenCalledWith('docs/guide.md', expectedGuide)
+    expect(zipFileSpy).not.toHaveBeenCalledWith(
+      'docs/guide.md',
+      expect.stringContaining('\\`\\`\\`')
+    )
+    expect(zipFileSpy).toHaveBeenCalledWith(
+      'src/plain.ts',
+      'export const y = 2'
+    )
+  })
 })
