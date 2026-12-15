@@ -27,19 +27,17 @@ Developers often struggle to provide full codebase context to LLMs due to file-c
 
 ## Key Features
 
-- **Full-Circle File Management**: Merge directory structures into LLM-ready `.txt` or `.pdf` files, with the ability to instantly reconstruct and download the entire file tree as a ZIP archive from a single Concatenator `.txt` file.
+- **Full-Circle File Management**: Merge directory structures into LLM-ready `.txt`, `.md`, or `.xml` files, with the ability to instantly reconstruct and download the entire file tree as a ZIP archive from a single Concatenator `.txt` file.
 
 ```mermaid
 graph LR
     subgraph "Phase 1: Concatenation"
         A[Original Folder Tree] -->|Merge| B{Concatenator}
-        B -->|Export| C[LLM-Ready .txt]
-        B -->|Export| D[Portable .pdf]
+        B -->|Export| C[LLM-Ready .txt / .md / .xml]
     end
 
     subgraph "AI Ingestion"
-        C -->|Context| E[Claude / GPT-4o]
-        D -->|Context| F[Google Gemini]
+        C -->|Context| E[Claude / GPT-4o / Gemini]
     end
 
     subgraph "Phase 2: Reconstruction"
@@ -51,13 +49,13 @@ graph LR
     style B fill:#2563eb,color:#fff
     style G fill:#2563eb,color:#fff
     style E fill:#d97706,color:#fff
-    style F fill:#d97706,color:#fff
     style I fill:#059669,color:#fff
 ```
 
 - **Multiple Output Formats**:
   - **Text (default)**: Save concatenated files as a plain `.txt` file.
-  - **PDF**: Export concatenated files as a formatted PDF document with proper pagination and delimiters.
+  - **Markdown**: Export concatenated files as a formatted `.md` document.
+  - **XML**: Export concatenated files as a structured `.xml` bundle.
 - **Smart Ignore System**:
   - Exclude common noise (e.g., `node_modules`, `.git`, `package-lock.json`) using simple string matches or powerful Regular Expressions.
   - **Discovery-First Traversal**: The core engine now prioritizes negations (e.g., `!core`). Files matching a negation pattern are discovered and included even if they reside within an ignored directory (e.g., `tests/`), ensuring complete visibility for "exception" files.
@@ -115,7 +113,7 @@ graph LR
   - Drag-and-drop support for folders and files.
   - Dark Mode optimized for long coding sessions.
   - Automatic de-concatenation upon dropping a compatible `.txt` file.
-  - Output format toggle (TEXT/PDF) with localStorage persistence.
+  - Output format selector (TEXT/MARKDOWN/XML) with localStorage persistence.
   - **Server Heartbeat Indicator**: a live status dot in the bottom bar shows CLI backend health at a glance — gray while checking, green when connected, amber when unreachable — with context-aware labels ("No server" vs "Reconnecting…").
   - **Stability & Performance**:
     - **Incremental Reading**: File content is read immediately during discovery to prevent handle staleness on Windows.
@@ -270,8 +268,8 @@ The web UI provides a visual way to concatenate and de-concatenate files with dr
 2. (Optional) Adjust the **Max Files** dropdown to set a safety limit (500 - 20,000 files, default: 10,000). This prevents browser memory issues when processing large folders.
 3. Drag and drop a folder or multiple files into the upload zone.
 4. Review the **Selected Files** list. Use the **Ignore List** to filter out unwanted files.
-5. Choose your output format using the **TEXT/PDF** toggle at the bottom (TEXT is default).
-6. Click **Concatenate & Download**. The output will be a timestamped file (e.g., `concatenator-20260410_123045.txt` or `concatenator-20260410_123045.pdf`).
+5. Choose your output format using the **TEXT/MARKDOWN/XML** selector at the bottom (TEXT is default).
+6. Click **Concatenate & Download**. The output will be a timestamped file (e.g., `concatenator-20260410_123045.txt`, `concatenator-20260410_123045.md`, or `concatenator-20260410_123045.xml`).
 
 **Note**: The Max File Limit applies to both import and concatenation. If you attempt to drag-and-drop or concatenate more files than the selected limit, the operation will be halted and a warning displayed to prevent browser crashes.
 

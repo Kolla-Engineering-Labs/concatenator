@@ -63,11 +63,9 @@ Choose your preferred interface:
 - **Quick Look**: Click the preview icon next to any file to instantly inspect its content (Code, PDF, or SVG) without leaving the app.
 - **Filter & Custom Context Menu**: Use the **Ignore List** to filter out unwanted noise (e.g., `node_modules`, `.git`). The UI provides **Ignored**, **Negated**, and **Inherited** badges to help visualize why a file is excluded or included. Each ignored file row renders an inline **reason badge** (e.g., `node_modules (default)` or `(manual override)` when manually toggled using the inline eye icon). **Right-Click Context Menu**: Right-clicking an ignored file row opens a context menu allowing you to **"Include this specific file"** (via explicit path negation `!path`) or **"Disable rule: [matchedRule]"** to suspend default/glob rules locally. **Rule Suspension Pill**: Suspended rules appear in the **Ignore Files** pill section with a restore control (`RotateCcw`) for easy rule reactivation. **Negations are recursive**: a negated pattern like `!core` will force the app to find matching files even inside ignored directories like `tests/`. _Performance Hardening_: To prevent massive traversal slowdowns, unanchored negations (like `!core`) are NOT processed inside heavy system directories like `node_modules`, `venv`, `.git`, etc. To override rules within these folders, use an anchored negated pattern (e.g., `!node_modules/core`).
 - **Export**: Choose your format and click **"Concatenate & Download."**
-  - **Select `.txt`**: Best for Claude, GPT-4o, and general data recovery.
-  - **Select `.pdf`**: Recommended for **Google Gemini** or archiving.
-
-> [!TIP]
-> **LLM "Cheat Code":** While most LLMs handle text perfectly, **Google Gemini** can occasionally struggle with massive raw `.txt` uploads. Using the **PDF Export** allows Gemini to use superior native document processing for better context retention. 💡
+  - **Select `.txt`**: Plain-text bundle (default), ideal for general LLM ingestion and de-concatenation.
+  - **Select `.md`**: Markdown-formatted context bundle.
+  - **Select `.xml`**: Structured XML context bundle for XML-aware LLM prompts.
 
 ---
 
@@ -76,9 +74,6 @@ Choose your preferred interface:
 - **Switch Mode**: Toggle the application to **"De-concatenate"** mode.
 - **Upload**: Drop a previously generated **Concatenator .txt file**.
 - **Recover**: The ZIP archive is generated automatically for download.
-
-> [!NOTE]
-> PDF exports are intended for final consumption; they do not support de-concatenation.
 
 ---
 
@@ -132,7 +127,7 @@ concatenator validate bundle.txt
 
 ## Next Steps
 
-- **Read the full [README](./README.md)** for advanced features (PDF export, ignore patterns, reason badges)
+- **Read the full [README](./README.md)** for advanced features (multi-format export, ignore patterns, reason badges)
 - **Set up your [development environment](./CONTRIBUTING.md)** to contribute — E2E tests must use `FileUploadHelper.setFilesOnInput`; never use synthetic `DataTransfer` or `readEntries()` mocks (WebKit sandbox incompatible)
 - **Review [security practices](./SECURITY.md)** for environment variable handling
 - **Check the [CHANGELOG](./CHANGELOG.md)** for recent updates and release notes

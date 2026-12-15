@@ -7,7 +7,7 @@
 Unlike stateless context dumping utilities, Concatenator operates as a **Stateful Workbench** centered around a Virtual File System (VFS) with the following core missions:
 
 - **Bidirectional Context Pipelines**:
-  - **Concatenate Mode**: Recursively crawls, tokenizes, and merges targeted files and folders into structured, standardized plain-text (`.txt`) or PDF (`.pdf`) context bundles.
+  - **Concatenate Mode**: Recursively crawls, tokenizes, and merges targeted files and folders into structured, standardized plain-text (`.txt`), Markdown (`.md`), or XML (`.xml`) context bundles.
   - **De-concatenate Mode**: Ingests context bundles and reverse-constructs/re-creates the local system structure, outputting a bit-perfect, reconstructed directory hierarchy encapsulated in a JSZip (`.zip`) archive.
 - **Token Physics (Observability)**: Preserves strict token telemetry using a byte pair encoder (BPE) model (`cl100k_base`), calculating precise token weights, tracking "Context Saturation" metrics against user-defined budgets, and bubble-up aggregating directory-level weights.
 - **Context Hygiene & Neutralization**: Sanitizes files prior to compilation. It strips binary elements, redacts sensitive entropy (e.g. AWS or OpenAI API keys), and neutralizes structural meta-characters (such as nested code-block backticks) to prevent LLM prompt-injection and structural formatting degradation.
