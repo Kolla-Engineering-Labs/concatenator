@@ -146,6 +146,7 @@ const parseConcatenatedBundle = (content: string) => {
 
 interface UseFileProcessingProps {
   appMode: AppMode
+  isConnected?: boolean | null
   hydrateFiles?: (paths: string[]) => Map<string, HydratedFile>
   isIgnored?: (path: string) => boolean
   isExplicitlyNegated?: (path: string) => boolean
@@ -160,6 +161,7 @@ interface UseFileProcessingProps {
  */
 export const useFileProcessing = ({
   appMode,
+  isConnected,
   hydrateFiles,
   isIgnored,
   isExplicitlyNegated = () => false,
@@ -1518,8 +1520,11 @@ export const useFileProcessing = ({
         let filename = `concatenator-export-${Date.now()}.${extension}`
         let blob: Blob
 
-        if (!ApiClient.hasLocalBackend()) {
-          // Browser Mode (Static Host): 100% client-side execution via @concatenator/core
+        const isBrowserMode =
+          !ApiClient.hasLocalBackend() || isConnected === false
+
+        if (isBrowserMode) {
+          // Browser Mode (Static Host or Local Preview without CLI): 100% client-side via @concatenator/core
           const sourceFiles = isArray
             ? (configMatrixOrFiles as FileItem[])
             : configMatrix?.targets?.length
@@ -1609,7 +1614,7 @@ export const useFileProcessing = ({
         setIsProcessing(false)
       }
     },
-    [rawFiles, setIsProcessing, setImportError]
+    [rawFiles, isConnected, setIsProcessing, setImportError]
   )
 
   const handleConcatenate = handleExport

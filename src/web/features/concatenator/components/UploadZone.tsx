@@ -13,6 +13,7 @@ import { ApiClient } from '../../../services/ApiClient'
 import { createSampleProjectFiles } from '../utils/sampleProject'
 
 interface UploadZoneProps {
+  isConnected?: boolean | null
   isProcessing: boolean
   isDropzoneMinimized: boolean
   setIsDropzoneMinimized: (minimized: boolean) => void
@@ -29,6 +30,7 @@ interface UploadZoneProps {
  * A component that provides a drag-and-drop area and file browser for uploading files.
  */
 export const UploadZone: React.FC<UploadZoneProps> = ({
+  isConnected,
   isProcessing,
   isDropzoneMinimized,
   setIsDropzoneMinimized,
@@ -42,7 +44,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
 }) => {
   const isTouchDevice = useTouchDevice()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const isBrowserMode = !ApiClient.hasLocalBackend()
+  const isBrowserMode = !ApiClient.hasLocalBackend() || isConnected === false
 
   const handleLoadSampleProject = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()

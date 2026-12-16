@@ -182,8 +182,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
-      port: 4173,
-      strictPort: true,
+      proxy: {},
     },
     worker: {
       format: 'es',

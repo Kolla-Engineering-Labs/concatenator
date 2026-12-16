@@ -1549,4 +1549,69 @@ describe('useFileProcessing Coverage Booster', () => {
       'export const y = 2'
     )
   })
+
+  it('falls back to client-side Browser Mode export when hasLocalBackend is true but isConnected is false', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const triggerSpy = vi.spyOn(ApiClient, 'triggerConcatenate')
+    window.URL.createObjectURL = vi
+      .fn()
+      .mockReturnValue('blob:mock-browser-export')
+    window.URL.revokeObjectURL = vi.fn()
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.CONCATENATE,
+        isConnected: false,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    const sampleFiles = [
+      {
+        name: 'index.ts',
+        path: 'src/index.ts',
+        kind: 'file' as const,
+        content: 'export const ok = true',
+      },
+    ]
+
+    await act(async () => {
+      await result.current.handleConcatenate(sampleFiles, 'markdown')
+    })
+
+    expect(triggerSpy).not.toHaveBeenCalled()
+    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('records importError when Browser Mode target selection yields no hydrated file contents', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const triggerSpy = vi.spyOn(ApiClient, 'triggerConcatenate')
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.CONCATENATE,
+        isConnected: false,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    await act(async () => {
+      await result.current.handleConcatenate(
+        { outputFormat: 'markdown', targets: ['src/missing.ts'] } as never,
+        'markdown'
+      )
+    })
+
+    expect(triggerSpy).not.toHaveBeenCalled()
+    expect(result.current.importError).toContain(
+      'No in-memory file contents available to concatenate in Browser Mode.'
+    )
+    expect(result.current.isProcessing).toBe(false)
+  })
 })
