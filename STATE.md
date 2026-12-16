@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
-**Current Version:** v0.9.8 (Release Candidate Pipeline)
-**Last Updated:** 2026-12-14
+**Current Version:** v0.9.9-rc (Release Candidate Pipeline)
+**Last Updated:** 2026-12-16
 
 ## Active Context & Architecture
 
@@ -25,6 +25,12 @@
   - Draft `SKILLS.md` as a machine-readable System Prompt instructing LLMs on Two-Key Verification, neutralized boundaries, and Pre-Matter manifest parsing.
 
 ## Recently Completed Milestones (Stable - Do Not Revisit)
+
+- **Heartbeat-Driven Browser Mode, Sample Project UX & Preview Proxy Hygiene (`src/App.tsx`, `src/web/features/concatenator/components/UploadZone.tsx`, `src/web/features/concatenator/hooks/useFileProcessing.ts`, `vite.config.ts`, `tests/UploadZone.test.tsx`, `tests/useFileProcessing.coverage.test.ts`):**
+  - **Tri-State Browser Mode Detection (`App.tsx`, `UploadZone.tsx`, `useFileProcessing.ts`):** Threaded `isConnected` (`boolean | null`) from `App.tsx` into `useFileProcessing` and `UploadZone` (`Dropzone`), added `isConnected` to `handleExport`'s `useCallback` dependencies, and evaluated `isBrowserMode = !ApiClient.hasLocalBackend() || isConnected === false`. Static hosts and disconnected local previews (`npx vite preview`) execute 100% client-side via `@concatenator/core` and render **Load Sample Project**, while connected CLI sessions (`isConnected === true`) and pending probes (`isConnected === null`) hide it and route exports through `ApiClient.triggerConcatenate`.
+  - **Preview Proxy Silence (`vite.config.ts`):** Set `preview.proxy: {}` so `npx vite preview` operates cleanly as a static preview without logging `ECONNREFUSED` proxy errors against port `3000`.
+  - **Web De-concatenation & Format Hardening (prior `feat/v0.9.9-rc` commits):** Un-neutralized extracted content during web de-concatenation, centralized output formats (`text` / `markdown` / `xml`), purged legacy PDF export references, and hardened VFS boundaries.
+  - **Unit & Coverage Tests (`tests/UploadZone.test.tsx`, `tests/useFileProcessing.coverage.test.ts`):** Added tests covering tri-state `isConnected` visibility, **Load Sample Project** click/propagation behavior, dropzone drag/drop/keyboard events, minimized processing cancel, client-side Browser Mode export fallback, and `importError` recording when Browser Mode target selection yields no hydrated file contents.
 
 - **Static Deployment API Guard, SonarQube Remediation & Vite/Test Hygiene (`src/web/services/ApiClient.ts`, `src/App.tsx`, `src/web/context/ModeContext.tsx`, `src/web/hooks/useHeartbeat.ts`, `src/main.tsx`, `scripts/build-sea.js`, `vite.config.ts`, `tests/`):**
   - **Static Deployment Local-Backend Guard (`ApiClient.ts`, `App.tsx`, `ModeContext.tsx`, `useHeartbeat.ts`):** Added `ApiClient.hasLocalBackend()` loopback detection to short-circuit `getPulse()`, `getSecurityInfo()`, `/api/config`, `/api/ignore-list`, and `/api/vfs` calls on static deployments, preventing 404s and console noise. Mocked `ApiClient.hasLocalBackend` in `tests/context_coverage.test.tsx`.

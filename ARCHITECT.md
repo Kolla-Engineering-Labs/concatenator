@@ -1,4 +1,4 @@
-# System Knowledge Document: Concatenator (v0.9.8)
+# System Knowledge Document: Concatenator (v0.9.9-rc)
 
 ## 1. Executive System Overview
 
@@ -92,6 +92,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 - **Token Guard**: The CLI spawns the browser and appends the token as a URL query parameter (`?token=xyz`). The React app parses the query into `sessionStorage` and injects it as an `X-Concatenator-Token` header for all future `/api/*` endpoints.
 - **Heartbeat & Self-Reclamation**: A "Dead Man's Switch" uses `setInterval` to trigger `POST /api/heartbeat` / `GET /api/pulse`. If the API fails to see a valid ping from the active tab for over 15 minutes, or if `isProcessing` is false, it executes `LifecycleManager.prepareShutdown()`, cleans the VFS, unlinks `.concatenator.lock`, and halts.
 - **Static Deployment Guard**: `ApiClient.hasLocalBackend()` detects whether the web app is running on a loopback host (`localhost` / `127.0.0.1`). On static deployments (e.g., Vercel), `/api/config`, `/api/ignore-list`, `/api/vfs`, `/api/pulse`, and `/api/security-info` requests are short-circuited client-side to prevent 404 responses and console noise.
+- **Heartbeat-Driven Browser Mode**: `App.tsx` threads the tri-state `isConnected` signal (`null` pending, `true` connected, `false` disconnected) from `useHeartbeat` into `UploadZone` and `useFileProcessing`. Both evaluate `isBrowserMode = !ApiClient.hasLocalBackend() || isConnected === false`, enabling client-side `@concatenator/core` concatenation and the **Load Sample Project** dropzone action on static hosts and disconnected local previews (`npx vite preview`, with `preview.proxy: {}` in `vite.config.ts`), while keeping sample loading hidden when connected to a local CLI daemon (`isConnected === true`) or while the initial probe is pending (`isConnected === null`).
 
 ---
 
