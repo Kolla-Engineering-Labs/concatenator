@@ -10,3 +10,5 @@ interface ImportMeta {
 }
 
 declare const PROCESS_VERSION: string
+
+declare const __IS_VERCEL_PREVIEW__: boolean

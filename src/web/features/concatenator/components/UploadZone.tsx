@@ -11,6 +11,7 @@ import type { AppMode } from '../../../../core/types'
 import { useTouchDevice } from '../../../hooks/useTouchDevice'
 import { ApiClient } from '../../../services/ApiClient'
 import { createSampleProjectFiles } from '../utils/sampleProject'
+import { isSampleProjectEnabled } from '../../../utils/envGuards'
 
 interface UploadZoneProps {
   isConnected?: boolean | null
@@ -244,6 +245,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                     )}
 
                     {isBrowserMode &&
+                      isSampleProjectEnabled() &&
                       !isDropzoneMinimized &&
                       appMode === 'concatenate' && (
                         <button
