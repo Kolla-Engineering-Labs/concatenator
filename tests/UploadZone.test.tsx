@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import React from 'react'
 import { UploadZone } from '../src/web/features/concatenator/components/UploadZone'
 import { useTouchDevice } from '../src/web/hooks/useTouchDevice'
+import { ApiClient } from '../src/web/services/ApiClient'
+import { AppMode } from '../src/web/types/workbench'
 
 vi.mock('../src/web/hooks/useTouchDevice', () => ({
   useTouchDevice: vi.fn(),
@@ -197,5 +199,110 @@ describe('UploadZone Component', () => {
 
     // handleDrop from props should be called
     expect(defaultProps.handleDrop).toHaveBeenCalled()
+  })
+})
+
+describe('UploadZone Browser Mode detection (isConnected)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const baseProps = {
+    isProcessing: false,
+    isDropzoneMinimized: false,
+    setIsDropzoneMinimized: vi.fn(),
+    importProgress: { current: 0, total: 0 },
+    appMode: AppMode.CONCATENATE,
+    handleDrop: vi.fn(),
+    handleFileUpload: vi.fn(),
+  }
+
+  it('renders "Load Sample Project" on localhost when isConnected is false (vite preview)', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+
+    render(<UploadZone {...baseProps} isConnected={false} />)
+
+    expect(screen.getByTestId('load-sample-project-btn')).toBeInTheDocument()
+  })
+
+  it('hides "Load Sample Project" on localhost when isConnected is true (CLI daemon active)', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+
+    render(<UploadZone {...baseProps} isConnected={true} />)
+
+    expect(
+      screen.queryByTestId('load-sample-project-btn')
+    ).not.toBeInTheDocument()
+  })
+
+  it('hides "Load Sample Project" on localhost while heartbeat is pending (isConnected is null)', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+
+    render(<UploadZone {...baseProps} isConnected={null} />)
+
+    expect(
+      screen.queryByTestId('load-sample-project-btn')
+    ).not.toBeInTheDocument()
+  })
+
+  it('invokes handleFileUpload with sample project files and stops propagation when clicking Load Sample Project', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const handleFileUpload = vi.fn()
+    const onContainerClick = vi.fn()
+
+    render(
+      <div onClick={onContainerClick}>
+        <UploadZone
+          {...baseProps}
+          isConnected={false}
+          handleFileUpload={handleFileUpload}
+        />
+      </div>
+    )
+
+    fireEvent.click(screen.getByTestId('load-sample-project-btn'))
+
+    expect(handleFileUpload).toHaveBeenCalledTimes(1)
+    expect(onContainerClick).not.toHaveBeenCalled()
+    const syntheticEvent = handleFileUpload.mock.calls[0][0]
+    expect(Array.isArray(syntheticEvent.target.files)).toBe(true)
+    expect(syntheticEvent.target.files.length).toBeGreaterThan(0)
+  })
+
+  it('handles dragOver, drop, and keyboard activation on the dropzone container', () => {
+    const handleDrop = vi.fn()
+    const { container } = render(
+      <UploadZone {...baseProps} handleDrop={handleDrop} />
+    )
+
+    const dropzone = screen.getByTestId('upload-zone-container')
+    fireEvent.dragOver(dropzone)
+    fireEvent.drop(dropzone)
+    fireEvent.keyDown(dropzone, { key: 'Enter' })
+    fireEvent.keyDown(dropzone, { key: ' ' })
+    fireEvent.keyDown(dropzone, { key: 'Escape' })
+
+    expect(handleDrop).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('input[type="file"]')).toBeInTheDocument()
+  })
+
+  it('renders processing progress and allows cancelling when minimized', () => {
+    const cancelProcessing = vi.fn()
+
+    render(
+      <UploadZone
+        {...baseProps}
+        isProcessing={true}
+        isDropzoneMinimized={true}
+        importProgress={{ current: 2, total: 4 }}
+        cancelProcessing={cancelProcessing}
+      />
+    )
+
+    expect(screen.getByTestId('processing-status')).toHaveTextContent(
+      'Reading Files...'
+    )
+    fireEvent.click(screen.getByTitle('Cancel Import'))
+    expect(cancelProcessing).toHaveBeenCalledTimes(1)
   })
 })

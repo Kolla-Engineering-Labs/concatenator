@@ -90,6 +90,7 @@ export default function App() {
     clearAbsorptions,
   } = useFileProcessing({
     appMode,
+    isConnected,
     hydrateFiles,
     isExplicitlyNegated,
     maxFileLimit,
@@ -460,6 +461,7 @@ export default function App() {
           <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 custom-scrollbar">
             <div className="max-w-7xl mx-auto w-full space-y-8">
               <Dropzone
+                isConnected={isConnected}
                 isProcessing={isProcessing}
                 isDropzoneMinimized={isDropzoneMinimized}
                 setIsDropzoneMinimized={setIsDropzoneMinimized}

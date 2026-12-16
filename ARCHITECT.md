@@ -1,4 +1,4 @@
-# System Knowledge Document: Concatenator (v0.9.8)
+# System Knowledge Document: Concatenator (v0.9.9-rc)
 
 ## 1. Executive System Overview
 
@@ -7,7 +7,7 @@
 Unlike stateless context dumping utilities, Concatenator operates as a **Stateful Workbench** centered around a Virtual File System (VFS) with the following core missions:
 
 - **Bidirectional Context Pipelines**:
-  - **Concatenate Mode**: Recursively crawls, tokenizes, and merges targeted files and folders into structured, standardized plain-text (`.txt`) or PDF (`.pdf`) context bundles.
+  - **Concatenate Mode**: Recursively crawls, tokenizes, and merges targeted files and folders into structured, standardized plain-text (`.txt`), Markdown (`.md`), or XML (`.xml`) context bundles.
   - **De-concatenate Mode**: Ingests context bundles and reverse-constructs/re-creates the local system structure, outputting a bit-perfect, reconstructed directory hierarchy encapsulated in a JSZip (`.zip`) archive.
 - **Token Physics (Observability)**: Preserves strict token telemetry using a byte pair encoder (BPE) model (`cl100k_base`), calculating precise token weights, tracking "Context Saturation" metrics against user-defined budgets, and bubble-up aggregating directory-level weights.
 - **Context Hygiene & Neutralization**: Sanitizes files prior to compilation. It strips binary elements, redacts sensitive entropy (e.g. AWS or OpenAI API keys), and neutralizes structural meta-characters (such as nested code-block backticks) to prevent LLM prompt-injection and structural formatting degradation.
@@ -92,6 +92,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 - **Token Guard**: The CLI spawns the browser and appends the token as a URL query parameter (`?token=xyz`). The React app parses the query into `sessionStorage` and injects it as an `X-Concatenator-Token` header for all future `/api/*` endpoints.
 - **Heartbeat & Self-Reclamation**: A "Dead Man's Switch" uses `setInterval` to trigger `POST /api/heartbeat` / `GET /api/pulse`. If the API fails to see a valid ping from the active tab for over 15 minutes, or if `isProcessing` is false, it executes `LifecycleManager.prepareShutdown()`, cleans the VFS, unlinks `.concatenator.lock`, and halts.
 - **Static Deployment Guard**: `ApiClient.hasLocalBackend()` detects whether the web app is running on a loopback host (`localhost` / `127.0.0.1`). On static deployments (e.g., Vercel), `/api/config`, `/api/ignore-list`, `/api/vfs`, `/api/pulse`, and `/api/security-info` requests are short-circuited client-side to prevent 404 responses and console noise.
+- **Heartbeat-Driven Browser Mode**: `App.tsx` threads the tri-state `isConnected` signal (`null` pending, `true` connected, `false` disconnected) from `useHeartbeat` into `UploadZone` and `useFileProcessing`. Both evaluate `isBrowserMode = !ApiClient.hasLocalBackend() || isConnected === false`, enabling client-side `@concatenator/core` concatenation and the **Load Sample Project** dropzone action on static hosts and disconnected local previews (`npx vite preview`, with `preview.proxy: {}` in `vite.config.ts`), while keeping sample loading hidden when connected to a local CLI daemon (`isConnected === true`) or while the initial probe is pending (`isConnected === null`).
 
 ---
 

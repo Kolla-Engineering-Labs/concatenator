@@ -11,6 +11,7 @@ vi.mock('../src/web/services/ApiClient', () => ({
   ApiClient: {
     getFileBlob: vi.fn(),
     triggerConcatenate: vi.fn(),
+    hasLocalBackend: vi.fn(() => true),
   },
 }))
 
@@ -657,7 +658,7 @@ describe('useFileProcessing Coverage Booster', () => {
   // handleFileUpload & processUploadedFiles
   // ==========================================
 
-  it('handles file uploads: oversized (>30MB), image/PDF ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedupe reconciliation', async () => {
+  it('handles file uploads: oversized (>30MB), image ArrayBuffer, FileReader error, maxFileLimit, ignored files, and dedupe reconciliation', async () => {
     restoreReader = installMockFileReader((blob) => {
       const f = blob as File
       return f.name === 'broken.ts' ? 'error' : 'success'
@@ -906,10 +907,10 @@ describe('useFileProcessing Coverage Booster', () => {
     await readerStarted
 
     // Cancel aborts the hanging reader via onabort and resolves uploadPromise
-    act(() => {
+    await act(async () => {
       result.current.cancelProcessing()
+      await uploadPromise
     })
-    await uploadPromise
     expect(result.current.isProcessing).toBe(false)
   })
 
@@ -1239,7 +1240,7 @@ describe('useFileProcessing Coverage Booster', () => {
   // handleExport / handleConcatenate Extended Paths
   // ==========================================
 
-  it('handles ExecutionMatrix object input, text/pdf extensions, Content-Disposition header rewrite, and HTTP error responses', async () => {
+  it('handles ExecutionMatrix object input, text extensions, Content-Disposition header rewrite, and HTTP error responses', async () => {
     window.URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-export')
     window.URL.revokeObjectURL = vi.fn()
 
@@ -1285,19 +1286,7 @@ describe('useFileProcessing Coverage Booster', () => {
     })
     expect(downloads).toContain('custom-bundle.txt')
 
-    // 2. ExecutionMatrix with outputFormat: 'pdf'
-    vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
-      ok: true,
-      headers: new Headers(),
-      blob: async () => new Blob(['pdf']),
-    } as unknown as Response)
-
-    await act(async () => {
-      await result.current.handleConcatenate({ outputFormat: 'pdf' })
-    })
-    expect(downloads[1]).toMatch(/\.pdf$/)
-
-    // 3. Non-OK response with JSON error payload
+    // 2. Non-OK response with JSON error payload
     vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
       ok: false,
       status: 422,
@@ -1309,7 +1298,7 @@ describe('useFileProcessing Coverage Booster', () => {
     })
     expect(result.current.importError).toBe('Invalid matrix payload')
 
-    // 4. Non-OK response where response.json() rejects -> falls back to 'Export failed'
+    // 3. Non-OK response where response.json() rejects -> falls back to 'Export failed'
     vi.mocked(ApiClient.triggerConcatenate).mockResolvedValueOnce({
       ok: false,
       status: 502,
@@ -1417,5 +1406,212 @@ describe('useFileProcessing Coverage Booster', () => {
       ])
     })
     expect(deconcatRes.current.importError).toBe('Failed to create ZIP archive')
+  })
+
+  it('handles Browser Mode concatenation via @concatenator/core without calling /api/concatenate', async () => {
+    const createObjectURLSpy = vi
+      .spyOn(window.URL, 'createObjectURL')
+      .mockReturnValue('blob:browser-mode-url')
+    const revokeObjectURLSpy = vi
+      .spyOn(window.URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+
+    vi.mocked(ApiClient.hasLocalBackend).mockReturnValue(false)
+    vi.mocked(ApiClient.triggerConcatenate).mockClear()
+
+    try {
+      const { result } = renderHook(() =>
+        useFileProcessing({
+          appMode: AppMode.CONCATENATE,
+          hydrateFiles: mockHydrateFalse,
+          maxFileLimit: 500,
+          isIgnoreListLoading: false,
+          setVirtualFileSystem: vi.fn(),
+          shouldRecurse: vi.fn(() => true),
+        })
+      )
+
+      // 1. Direct FileItem[] export in Browser Mode
+      const inMemoryFiles: FileItem[] = [
+        {
+          name: 'index.ts',
+          path: 'src/index.ts',
+          kind: 'file',
+          size: 24,
+          content: 'export const ok = true\n',
+        },
+        {
+          name: 'binary.png',
+          path: 'assets/binary.png',
+          kind: 'file',
+          size: 128,
+          content: undefined,
+        },
+      ]
+
+      await act(async () => {
+        await result.current.handleConcatenate(inMemoryFiles, 'markdown')
+      })
+
+      expect(ApiClient.triggerConcatenate).not.toHaveBeenCalled()
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:browser-mode-url')
+
+      // 2. Empty-content guard in Browser Mode surfaces importError
+      await act(async () => {
+        await result.current.handleConcatenate({ outputFormat: 'xml' })
+      })
+
+      expect(result.current.importError).toMatch(
+        /No in-memory file contents available/i
+      )
+
+      // 3. ExecutionMatrix with explicit targets filters rawFiles in Browser Mode
+      await act(async () => {
+        await result.current.handleConcatenate({
+          outputFormat: 'text',
+          targets: ['src/index.ts'],
+        })
+      })
+
+      expect(ApiClient.triggerConcatenate).not.toHaveBeenCalled()
+    } finally {
+      vi.mocked(ApiClient.hasLocalBackend).mockReturnValue(true)
+      createObjectURLSpy.mockRestore()
+      revokeObjectURLSpy.mockRestore()
+      clickSpy.mockRestore()
+    }
+  })
+
+  it('un-neutralizes escaped backticks and KEL markers during web de-concatenation and ZIP export', async () => {
+    window.URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-zip-url')
+    window.URL.revokeObjectURL = vi.fn()
+    vi.spyOn(JSZip.prototype, 'generateAsync').mockResolvedValue(
+      new Blob(['zip-bytes'])
+    )
+    const zipFileSpy = vi.spyOn(JSZip.prototype, 'file')
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.DECONCATENATE,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    const neutralizedBundle = [
+      '<<<<< FILE_START: docs/guide.md >>>>>',
+      '# Guide',
+      '\\`\\`\\`ts',
+      'const x = 1',
+      '\\`\\`\\`',
+      '\\<<<<< NESTED_MARKER \\>>>>>',
+      '<<<<< FILE_END >>>>>',
+      '<<<<< FILE_START: src/plain.ts >>>>>',
+      'export const y = 2',
+      '<<<<< FILE_END >>>>>',
+    ].join('\n')
+
+    await act(async () => {
+      await result.current.handleDeconcatenate([
+        {
+          name: 'bundle.txt',
+          path: 'bundle.txt',
+          kind: 'file',
+          size: neutralizedBundle.length,
+          type: 'text/plain',
+          content: neutralizedBundle,
+        },
+      ])
+    })
+
+    const expectedGuide = [
+      '# Guide',
+      '```ts',
+      'const x = 1',
+      '```',
+      '<<<<< NESTED_MARKER >>>>>',
+    ].join('\n')
+
+    expect(zipFileSpy).toHaveBeenCalledWith('docs/guide.md', expectedGuide)
+    expect(zipFileSpy).not.toHaveBeenCalledWith(
+      'docs/guide.md',
+      expect.stringContaining('\\`\\`\\`')
+    )
+    expect(zipFileSpy).toHaveBeenCalledWith(
+      'src/plain.ts',
+      'export const y = 2'
+    )
+  })
+
+  it('falls back to client-side Browser Mode export when hasLocalBackend is true but isConnected is false', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const triggerSpy = vi.spyOn(ApiClient, 'triggerConcatenate')
+    window.URL.createObjectURL = vi
+      .fn()
+      .mockReturnValue('blob:mock-browser-export')
+    window.URL.revokeObjectURL = vi.fn()
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.CONCATENATE,
+        isConnected: false,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    const sampleFiles = [
+      {
+        name: 'index.ts',
+        path: 'src/index.ts',
+        kind: 'file' as const,
+        content: 'export const ok = true',
+      },
+    ]
+
+    await act(async () => {
+      await result.current.handleConcatenate(sampleFiles, 'markdown')
+    })
+
+    expect(triggerSpy).not.toHaveBeenCalled()
+    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('records importError when Browser Mode target selection yields no hydrated file contents', async () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    const triggerSpy = vi.spyOn(ApiClient, 'triggerConcatenate')
+
+    const { result } = renderHook(() =>
+      useFileProcessing({
+        appMode: AppMode.CONCATENATE,
+        isConnected: false,
+        maxFileLimit: 10000,
+        isIgnoreListLoading: false,
+        setVirtualFileSystem: vi.fn(),
+        shouldRecurse: () => true,
+      })
+    )
+
+    await act(async () => {
+      await result.current.handleConcatenate(
+        { outputFormat: 'markdown', targets: ['src/missing.ts'] } as never,
+        'markdown'
+      )
+    })
+
+    expect(triggerSpy).not.toHaveBeenCalled()
+    expect(result.current.importError).toContain(
+      'No in-memory file contents available to concatenate in Browser Mode.'
+    )
+    expect(result.current.isProcessing).toBe(false)
   })
 })

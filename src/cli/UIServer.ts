@@ -13,14 +13,16 @@ import * as fsDefault from 'node:fs'
 import { createReadStream } from 'node:fs'
 import { join, resolve, dirname, sep } from 'node:path'
 import { URL, fileURLToPath } from 'node:url'
-import { VFSManager } from './VFSManager.js'
-import { DEFAULT_IGNORE_LIST } from './constants.js'
+import { VFSManager } from '../core/VFSManager.js'
+import {
+  DEFAULT_IGNORE_LIST,
+  ARCHITECT_PGP_FINGERPRINT,
+} from '../core/constants.js'
 import { logger } from '../lib/logger.js'
 import { mergeIgnoreFileWithComments } from '../lib/ignore-file.js'
-import { LifecycleManager } from './LifecycleManager.js'
+import { LifecycleManager } from '../core/LifecycleManager.js'
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
-import { ARCHITECT_PGP_FINGERPRINT } from './constants.js'
-import { handleConcatenate } from '../cli/api/controllers/concatenate.js'
+import { handleConcatenate } from './api/controllers/concatenate.js'
 
 export interface UIServerFileSystem {
   readFileSync: typeof fsDefault.readFileSync

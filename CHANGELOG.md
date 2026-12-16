@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.9.9] - 2026-12-16
+
+### Minor Changes
+
+- ### Heartbeat-Driven Browser Mode & Sample Project UX
+  - **Tri-State Browser Mode Detection (`src/App.tsx`, `src/web/features/concatenator/components/UploadZone.tsx`, `src/web/features/concatenator/hooks/useFileProcessing.ts`):** Threaded `isConnected` (`boolean | null`) from `App.tsx` into both `useFileProcessing` and `UploadZone` (`Dropzone`), added `isConnected` to `handleExport`'s `useCallback` dependency array, and standardized Browser Mode evaluation to `!ApiClient.hasLocalBackend() || isConnected === false`.
+  - **Client-Side Fallback & Sample Project Loading:** Static hosts (e.g., Vercel) and disconnected local previews (`npx vite preview`) now execute 100% client-side via `@concatenator/core` and display the **Load Sample Project** button, while connected local CLI daemon sessions (`isConnected === true`) and pending heartbeat probes (`isConnected === null`) keep it hidden and route exports through `ApiClient.triggerConcatenate`.
+  - **Clean Local Preview (`vite.config.ts`):** Set `preview.proxy: {}` so `npx vite preview` runs as a clean static preview without logging `ECONNREFUSED` proxy errors against port `3000`.
+
+  ### Core, Web & Format Hardening (`feat/v0.9.9-rc`)
+  - **Web De-concatenation Un-Neutralization:** Un-neutralized extracted file content during web de-concatenation so escaped delimiters and backticks are restored accurately.
+  - **Output Format Centralization & PDF Purge:** Centralized supported output formats (`text`, `markdown`, `xml`), hardened VFS boundaries, and removed legacy PDF export code and documentation references.
+  - **SonarQube Remediation:** Resolved security, accessibility, and test assertion findings across the codebase.
+
+  ### Testing & Documentation
+  - **Unit & Coverage Tests (`tests/UploadZone.test.tsx`, `tests/useFileProcessing.coverage.test.ts`):** Added unit tests covering tri-state `isConnected` visibility (`false`, `true`, `null`), **Load Sample Project** click and event-propagation behavior, dropzone drag/drop/keyboard interactions, minimized processing cancellation, client-side Browser Mode export fallback, and `importError` recording when Browser Mode target selection yields no hydrated file contents.
+  - **Documentation (`QUICKSTART.md`, `SECURITY.md`, `CONTRIBUTING.md`, `ARCHITECT.md`, `README.md`, `STATE.md`):** Updated user, security, contributor, architecture, and project state documentation to reflect `v0.9.9-rc`, heartbeat-driven Browser Mode, `npm run preview` behavior, and web de-concatenation un-neutralization.
+
+  ***
+
 ## [0.9.8] - 2026-12-14
 
 ### Patch Changes

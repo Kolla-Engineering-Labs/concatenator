@@ -87,7 +87,7 @@ vi.mock('../../src/core/TokenService.js', () => ({
 }))
 
 // Mock UIServer to avoid starting a real server
-vi.mock('../../src/core/UIServer.js', () => ({
+vi.mock('../../src/cli/UIServer.js', () => ({
   UIServer: class {
     start = vi.fn().mockResolvedValue(1234)
   },

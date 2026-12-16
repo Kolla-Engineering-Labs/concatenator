@@ -31,11 +31,13 @@ export const QuickLook: React.FC<QuickLookProps> = ({ file, onClose }) => {
     return 'Binary content'
   }, [file])
 
-  const handleCopy = () => {
-    if (content) {
-      navigator.clipboard.writeText(content)
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
+    } catch (err) {
+      console.error('[QuickLook] Clipboard write failed:', err)
     }
   }
 

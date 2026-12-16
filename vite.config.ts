@@ -182,8 +182,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
-      port: 4173,
-      strictPort: true,
+      proxy: {},
     },
     worker: {
       format: 'es',
@@ -223,10 +222,6 @@ export default defineConfig(({ mode }) => {
             // 4. Move heavy utils (the green block)
             if (id.includes('html2canvas') || id.includes('dompurify')) {
               return 'vendor-utils'
-            }
-            // 5. Move jsPDF to its own chunk (it's huge)
-            if (id.includes('node_modules/jspdf')) {
-              return 'vendor-jspdf'
             }
           },
         },

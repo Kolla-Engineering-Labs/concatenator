@@ -14,6 +14,8 @@ import {
   handleConcatenate,
   parseJSONBody,
 } from '../../src/cli/api/controllers/concatenate.js'
+import { OUTPUT_FORMATS } from '../../src/core/constants.js'
+import type { OutputFormat } from '../../src/core/types.js'
 
 describe('Concatenate Controller & Parser Unit/Integration', () => {
   let tmpDir: string
@@ -166,7 +168,7 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
 
       expect(res.statusCode).toBe(200)
-      expect(headers['Content-Type']).toBe('application/xml')
+      expect(headers['Content-Type']).toBe('application/xml; charset=utf-8')
       expect(headers['X-Kolla-Stream']).toBe('active')
       expect(headers['Content-Disposition']).toMatch(
         /concatenator-export-\d+\.xml/
@@ -176,8 +178,17 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       expect(output).toContain('export const v = 42;')
     })
 
-    it('processes different output formats (text, pdf)', async () => {
-      for (const format of ['text', 'pdf'] as const) {
+    it('processes all Core output formats with matching extensions and Content-Type headers', async () => {
+      const expectedByFormat: Record<
+        OutputFormat,
+        { ext: string; contentType: string }
+      > = {
+        text: { ext: 'txt', contentType: 'text/plain; charset=utf-8' },
+        markdown: { ext: 'md', contentType: 'text/markdown; charset=utf-8' },
+        xml: { ext: 'xml', contentType: 'application/xml; charset=utf-8' },
+      }
+
+      for (const format of OUTPUT_FORMATS) {
         const payload = {
           targets: [
             {
@@ -215,11 +226,48 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
         await handleConcatenate(req, res, undefined, tmpDir)
         await new Promise((resolve) => setTimeout(resolve, 50))
 
-        const expectedExt = format === 'text' ? 'txt' : 'pdf'
+        const { ext: expectedExt, contentType } = expectedByFormat[format]
         expect(headers['Content-Disposition']).toMatch(
-          new RegExp(`concatenator-export-\\d+\\.${expectedExt}`)
+          new RegExp(`concatenator-export-\\d+\\.${expectedExt}"$`)
         )
+        expect(headers['Content-Type']).toBe(contentType)
       }
+    })
+
+    it('rejects unsupported output formats (e.g. pdf) with 400', async () => {
+      const payload = {
+        targets: [{ path: 'virtual/test.txt', content: 'hello world' }],
+        matrix: { outputFormat: 'pdf' },
+      }
+
+      const req = Readable.from([
+        Buffer.from(JSON.stringify(payload)),
+      ]) as unknown as http.IncomingMessage
+      ;(req as any).headers = {}
+
+      const writeHead = vi.fn()
+      const end = vi.fn()
+      const res = {
+        statusCode: 200,
+        headersSent: false,
+        writableEnded: false,
+        setHeader: vi.fn(),
+        writeHead,
+        write: vi.fn(),
+        end,
+        on: vi.fn(),
+        once: vi.fn(),
+        emit: vi.fn(),
+        removeListener: vi.fn(),
+      } as unknown as http.ServerResponse
+
+      await handleConcatenate(req, res, undefined, tmpDir)
+
+      expect(writeHead).toHaveBeenCalledWith(400, {
+        'Content-Type': 'application/json',
+      })
+      const body = JSON.parse(end.mock.calls[0][0] as string)
+      expect(body.error).toContain("Unsupported outputFormat 'pdf'")
     })
 
     it('falls back to crawler when no targets provided', async () => {
@@ -241,6 +289,10 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       ;(req as any).headers = {}
 
       const chunks: Buffer[] = []
+      let resolveEnd!: () => void
+      const ended = new Promise<void>((resolve) => {
+        resolveEnd = resolve
+      })
       const res = {
         statusCode: 200,
         headersSent: false,
@@ -256,6 +308,7 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
             chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
           }
           ;(res as any).writableEnded = true
+          resolveEnd()
         }),
         on: vi.fn(),
         once: vi.fn(),
@@ -264,7 +317,7 @@ describe('Concatenate Controller & Parser Unit/Integration', () => {
       } as unknown as http.ServerResponse
 
       await handleConcatenate(req, res, undefined, tmpDir)
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await ended
 
       const output = Buffer.concat(chunks).toString('utf-8')
       expect(output).toContain('crawled.ts')

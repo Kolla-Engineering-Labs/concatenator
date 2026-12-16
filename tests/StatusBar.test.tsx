@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { StatusBar } from '../src/web/components/StatusBar'
+import { ApiClient } from '../src/web/services/ApiClient'
 
 const mockSetTokenBudget = vi.fn()
 const mockSetTokenModel = vi.fn()
@@ -74,8 +75,30 @@ describe('StatusBar', () => {
     })
 
     const input = screen.getByPlaceholderText('Budget')
-    fireEvent.keyDown(input, { key: '.', charCode: 46, keyCode: 46 })
-    // Just hitting the line for coverage
+    const allowed = fireEvent.keyDown(input, {
+      key: '.',
+      charCode: 46,
+      keyCode: 46,
+    })
+    expect(allowed).toBe(false)
+  })
+
+  it('shows "Browser Mode • Zero Upload" when running without a local backend', () => {
+    const spy = vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(false)
+    render(
+      <StatusBar
+        isConnected={false}
+        wasEverConnected={false}
+        totalTokens={0}
+        tokensSaved={0}
+        isPrecise={true}
+      />
+    )
+    expect(screen.getByTestId('browser-mode-dot')).toBeDefined()
+    expect(screen.getByTestId('heartbeat-status').textContent).toBe(
+      'Browser Mode • Zero Upload'
+    )
+    spy.mockRestore()
   })
 
   describe('heartbeat indicator', () => {

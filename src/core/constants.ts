@@ -3,6 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export const OUTPUT_FORMATS = ['text', 'markdown', 'xml'] as const
+
+export const OUTPUT_FORMAT_EXTENSIONS = {
+  text: 'txt',
+  markdown: 'md',
+  xml: 'xml',
+}
+
 // Obfuscated delimiters to prevent self-hosting paradox
 // The actual marker strings are constructed at runtime
 const START_MARKER_PARTS = [

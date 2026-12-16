@@ -5,7 +5,6 @@ import React from 'react'
 import { Header } from '../src/web/features/concatenator/components/Header'
 import { Footer } from '../src/web/features/concatenator/components/Footer'
 import { ModeSwitch } from '../src/web/components/ModeSwitch'
-import { OutputFormatToggle } from '../src/web/features/concatenator/components/OutputFormatToggle'
 import { TreeNode } from '../src/web/features/concatenator/components/TreeNode'
 import { IgnoreList } from '../src/web/features/concatenator/components/IgnoreList'
 import { TreeItem } from '../src/core/types'
@@ -494,95 +493,6 @@ describe('TreeNode Component', () => {
     // Root directory does NOT show / suffix (node.name !== 'Root' check)
     expect(screen.getByText('Root')).toBeInTheDocument()
     expect(screen.queryByText('Root/')).not.toBeInTheDocument()
-  })
-})
-
-describe('OutputFormatToggle Component', () => {
-  const mockSetOutputFormat = vi.fn()
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('renders both format buttons', () => {
-    render(
-      <OutputFormatToggle
-        outputFormat="text"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    expect(screen.getByText('Text')).toBeInTheDocument()
-    expect(screen.getByText('PDF')).toBeInTheDocument()
-  })
-
-  it('Text button is active in text mode', () => {
-    render(
-      <OutputFormatToggle
-        outputFormat="text"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    const textButton = screen.getByText('Text').closest('button')
-    const pdfButton = screen.getByText('PDF').closest('button')
-
-    expect(textButton?.className).toContain('bg-white')
-    expect(pdfButton?.className).not.toContain('bg-white')
-  })
-
-  it('PDF button is active in pdf mode', () => {
-    render(
-      <OutputFormatToggle
-        outputFormat="pdf"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    const textButton = screen.getByText('Text').closest('button')
-    const pdfButton = screen.getByText('PDF').closest('button')
-
-    expect(pdfButton?.className).toContain('bg-white')
-    expect(textButton?.className).not.toContain('bg-white')
-  })
-
-  it('calls setOutputFormat when Text clicked', () => {
-    render(
-      <OutputFormatToggle
-        outputFormat="pdf"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    fireEvent.click(screen.getByText('Text'))
-
-    expect(mockSetOutputFormat).toHaveBeenCalledWith('text')
-  })
-
-  it('calls setOutputFormat when PDF clicked', () => {
-    render(
-      <OutputFormatToggle
-        outputFormat="text"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    fireEvent.click(screen.getByText('PDF'))
-
-    expect(mockSetOutputFormat).toHaveBeenCalledWith('pdf')
-  })
-
-  it('has proper container styling classes', () => {
-    const { container } = render(
-      <OutputFormatToggle
-        outputFormat="text"
-        setOutputFormat={mockSetOutputFormat}
-      />
-    )
-
-    const wrapper = container.firstChild as HTMLElement
-    expect(wrapper?.classList.contains('flex')).toBe(true)
-    expect(wrapper?.classList.contains('rounded-lg')).toBe(true)
   })
 })
 

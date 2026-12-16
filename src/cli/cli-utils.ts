@@ -614,7 +614,7 @@ export async function launchUI(path?: string, options: UIConfig = {}) {
   }
 
   try {
-    const { UIServer } = await import('../core/UIServer.js')
+    const { UIServer } = await import('./UIServer.js')
     const { webAssets } = await import('./web-assets.js')
     const sessionId = generateSessionId()
     const tokenBuffer = randomBytes(32)

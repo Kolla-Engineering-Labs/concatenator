@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { UIServer } from '../src/core/UIServer.js'
+import { UIServer } from '../src/cli/UIServer.js'
 import * as http from 'node:http'
 import { startServer } from '../server.js'
 

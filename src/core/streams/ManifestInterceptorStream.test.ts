@@ -278,4 +278,74 @@ describe('ManifestInterceptorStream', () => {
     expect(maxInFlight).toBeLessThanOrEqual(64)
     expect(maxInFlight).toBeGreaterThan(0)
   })
+
+  it('preserves exact payload byte alignment when manifest has UTF-8 BOM, CRLF, and multi-byte chars', async () => {
+    const mockVfs: IVFSAdapter = {
+      lstat: vi.fn().mockResolvedValue({ isSymbolicLink: () => false }),
+      realpath: vi.fn().mockImplementation(async (p: string) => p),
+    }
+
+    const interceptor = new ManifestInterceptorStream({
+      rootDir: '/mock/jail',
+      vfsAdapter: mockVfs,
+    })
+
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf])
+    const body = encoder.encode(
+      '<<<<< KEL_MANIFEST_START >>>>>\r\n' +
+        'src/café-🚀.ts|0644|none\r\n' +
+        '<<<<< KEL_MANIFEST_END >>>>>\r\n' +
+        '<<<<< FILE_START: src/café-🚀.ts >>>>>\r\n' +
+        'export const msg = "hola 🚀"\r\n' +
+        '<<<<< FILE_END >>>>>\r\n'
+    )
+    const combined = new Uint8Array(bom.byteLength + body.byteLength)
+    combined.set(bom, 0)
+    combined.set(body, bom.byteLength)
+
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(combined)
+        controller.close()
+      },
+    })
+
+    const output = await collectStream(source.pipeThrough(interceptor))
+    expect(output.startsWith('<<<<< FILE_START: src/café-🚀.ts >>>>>')).toBe(
+      true
+    )
+    expect(output).toContain('export const msg = "hola 🚀"')
+  })
+
+  it('allows a single chunk larger than maxManifestBytes when the manifest header itself is under the limit', async () => {
+    const mockVfs: IVFSAdapter = {
+      lstat: vi.fn().mockResolvedValue({ isSymbolicLink: () => false }),
+      realpath: vi.fn().mockImplementation(async (p: string) => p),
+    }
+
+    const interceptor = new ManifestInterceptorStream({
+      rootDir: '/mock/jail',
+      vfsAdapter: mockVfs,
+      maxManifestBytes: 120,
+    })
+
+    const singleLargeChunk = encoder.encode(
+      '<<<<< KEL_MANIFEST_START >>>>>\n' +
+        'src/app.ts|0644|none\n' +
+        '<<<<< KEL_MANIFEST_END >>>>>\n' +
+        '<<<<< FILE_START: src/app.ts >>>>>\n' +
+        'x'.repeat(500) +
+        '\n<<<<< FILE_END >>>>>\n'
+    )
+
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(singleLargeChunk)
+        controller.close()
+      },
+    })
+
+    const output = await collectStream(source.pipeThrough(interceptor))
+    expect(output).toContain('x'.repeat(500))
+  })
 })

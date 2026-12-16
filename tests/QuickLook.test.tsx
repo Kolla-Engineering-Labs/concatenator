@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QuickLook } from '../src/web/features/concatenator/components/QuickLook'
 import { FileItem } from '../src/core/types'
@@ -81,7 +81,9 @@ describe('QuickLook', () => {
     render(<QuickLook file={file} onClose={mockOnClose} />)
 
     const copyButton = screen.getByTitle('Copy content')
-    fireEvent.click(copyButton)
+    await act(async () => {
+      fireEvent.click(copyButton)
+    })
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('copy me')
     expect(screen.getByTestId('icon-check')).toBeDefined()
