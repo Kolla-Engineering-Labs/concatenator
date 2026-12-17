@@ -11,6 +11,7 @@ import { UploadZone } from '../src/web/features/concatenator/components/UploadZo
 import { useTouchDevice } from '../src/web/hooks/useTouchDevice'
 import { ApiClient } from '../src/web/services/ApiClient'
 import { AppMode } from '../src/web/types/workbench'
+import * as envGuards from '../src/web/utils/envGuards'
 
 vi.mock('../src/web/hooks/useTouchDevice', () => ({
   useTouchDevice: vi.fn(),
@@ -219,6 +220,7 @@ describe('UploadZone Browser Mode detection (isConnected)', () => {
 
   it('renders "Load Sample Project" on localhost when isConnected is false (vite preview)', () => {
     vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    vi.spyOn(envGuards, 'isSampleProjectEnabled').mockReturnValue(true)
 
     render(<UploadZone {...baseProps} isConnected={false} />)
 
@@ -247,6 +249,7 @@ describe('UploadZone Browser Mode detection (isConnected)', () => {
 
   it('invokes handleFileUpload with sample project files and stops propagation when clicking Load Sample Project', () => {
     vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    vi.spyOn(envGuards, 'isSampleProjectEnabled').mockReturnValue(true)
     const handleFileUpload = vi.fn()
     const onContainerClick = vi.fn()
 
@@ -304,5 +307,25 @@ describe('UploadZone Browser Mode detection (isConnected)', () => {
     )
     fireEvent.click(screen.getByTitle('Cancel Import'))
     expect(cancelProcessing).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders "Load Sample Project" when isSampleProjectEnabled returns true (Vercel preview)', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(true)
+    vi.spyOn(envGuards, 'isSampleProjectEnabled').mockReturnValue(true)
+
+    render(<UploadZone {...baseProps} isConnected={false} />)
+
+    expect(screen.getByTestId('load-sample-project-btn')).toBeInTheDocument()
+  })
+
+  it('hides "Load Sample Project" when isSampleProjectEnabled returns false (Vercel production)', () => {
+    vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(false)
+    vi.spyOn(envGuards, 'isSampleProjectEnabled').mockReturnValue(false)
+
+    render(<UploadZone {...baseProps} isConnected={false} />)
+
+    expect(
+      screen.queryByTestId('load-sample-project-btn')
+    ).not.toBeInTheDocument()
   })
 })

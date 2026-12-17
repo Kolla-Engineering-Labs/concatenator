@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { createSampleProjectFiles } from '../src/web/features/concatenator/utils/sampleProject'
 import { UploadZone } from '../src/web/features/concatenator/components/UploadZone'
 import { ApiClient } from '../src/web/services/ApiClient'
+import * as envGuards from '../src/web/utils/envGuards'
 
 describe('sampleProject & UploadZone Browser Mode button', () => {
   beforeEach(() => {
@@ -39,6 +40,7 @@ describe('sampleProject & UploadZone Browser Mode button', () => {
   it('shows Load Sample Project button in Browser Mode and feeds files to handleFileUpload', () => {
     vi.spyOn(ApiClient, 'hasLocalBackend').mockReturnValue(false)
     const handleFileUpload = vi.fn()
+    vi.spyOn(envGuards, 'isSampleProjectEnabled').mockReturnValue(true)
 
     render(
       <UploadZone

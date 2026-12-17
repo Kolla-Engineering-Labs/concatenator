@@ -130,6 +130,9 @@ export default defineConfig(({ mode }) => {
       PROCESS_VERSION: JSON.stringify(
         JSON.parse(fs.readFileSync('./package.json', 'utf-8')).version
       ),
+      __IS_VERCEL_PREVIEW__: JSON.stringify(
+        process.env.VERCEL_ENV === 'preview'
+      ),
       'process.platform': JSON.stringify('browser'),
       'process.env': {},
       'path.sep': JSON.stringify('/'),
