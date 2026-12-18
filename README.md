@@ -321,9 +321,16 @@ Concatenator also provides a professional CLI for automation and scripting workf
 
 #### Installation
 
-Link the CLI globally for system-wide access:
+Run directly with `npx` or install globally via npm:
 
 ```bash
+# Run without installing
+npx @kolla/concatenator --help
+
+# Or install globally
+npm install -g @kolla/concatenator
+
+# For local development from a cloned repo, link the CLI globally:
 npm link
 ```
 

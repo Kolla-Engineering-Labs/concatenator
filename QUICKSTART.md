@@ -85,7 +85,13 @@ Perfect for CI/CD pipelines, batch processing, or terminal-centric workflows.
 #### Setup
 
 ```bash
-# Link the CLI globally
+# Run directly with npx
+npx @kolla/concatenator --help
+
+# Or install globally
+npm install -g @kolla/concatenator
+
+# (Contributors) Link from a local clone
 npm link
 
 # Verify installation

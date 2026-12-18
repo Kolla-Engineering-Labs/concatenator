@@ -3,6 +3,26 @@
   "version": "0.9.9",
   "description": "Professional-grade utility for LLM context management",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kolla-Engineering-Labs/concatenator.git"
+  },
+  "homepage": "https://github.com/Kolla-Engineering-Labs/concatenator#readme",
+  "bugs": {
+    "url": "https://github.com/Kolla-Engineering-Labs/concatenator/issues"
+  },
+  "keywords": [
+    "llm",
+    "context",
+    "concatenator",
+    "cli",
+    "prompt-engineering",
+    "codebase",
+    "tokens",
+    "tiktoken",
+    "tree-sitter",
+    "local-first"
+  ],
   "publishConfig": {
     "access": "public"
   },
@@ -11,25 +31,37 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "concatenator": "./src/cli/index.ts"
+    "concatenator": "./dist/cli/index.js"
   },
+  "files": [
+    "dist/cli/index.js",
+    "dist/wasm",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "wasm:copy": "tsx scripts/copy-wasm-assets.ts",
-    "prebuild": "npm run wasm:copy",
-    "predev": "npm run wasm:copy",
-    "dev": "concurrently \"npm run server\" \"npm run ui\"",
-    "server": "tsx server.ts",
-    "ui": "vite",
-    "dev:cli": "tsx src/cli/index.ts",
-    "build": "vite build && npm run build:assets",
+    "build": "vite build && npm run build:assets && npm run build:cli",
     "build:assets": "tsx scripts/build-web-assets.ts",
-    "preview": "vite preview",
+    "build:cli": "node -e \"import('esbuild').then(e => e.build({ entryPoints: ['src/cli/index.ts'], bundle: true, platform: 'node', format: 'esm', packages: 'external', outfile: 'dist/cli/index.js', define: { __KEL_VERSION__: JSON.stringify(process.env.npm_package_version), PROCESS_IS_UNSIGNED: 'false' } }))\"",
+    "build:exe": "npx tsx scripts/build-sea.js",
+    "build:manifest": "node scripts/generate-manifest.js",
+    "build:release": "npm run clean && npm run build && npm run build:exe && npm run build:manifest",
+    "build:sea": "npm run wasm:copy && npm run build:exe",
     "clean": "rm -rf dist src/cli/web-assets.ts",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "dev": "concurrently \"npm run server\" \"npm run ui\"",
+    "dev:cli": "tsx src/cli/index.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "type-check": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "pre-release": "npm run test:release",
+    "prebuild": "npm run wasm:copy",
+    "predev": "npm run wasm:copy",
+    "prepare": "node -e \"if (!process.env.CI) { require('child_process').execSync('npx husky', {stdio: 'inherit'}) }\"",
+    "prepublishOnly": "npm run type-check && npm run build",
+    "preview": "vite preview",
+    "qa:full": "npm run clean && npm run build && npm run type-check && npm run lint:fix && npm run format && npm run type-check && npm run test:coverage && npm run build:exe && cd workbench-ui && npm run build && cd ..",
+    "server": "tsx server.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage && cross-env VITE_COVERAGE=true playwright test && tsx scripts/merge-coverage.ts",
     "test:e2e": "playwright test",
@@ -37,15 +69,11 @@
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:static": "npm run build && npx playwright test --config=playwright.static.config.ts",
-    "build:exe": "npx tsx scripts/build-sea.js",
-    "build:sea": "npm run wasm:copy && npm run build:exe",
-    "build:manifest": "node scripts/generate-manifest.js",
     "test:release": "tsx scripts/verify-release-candidate.ts",
-    "pre-release": "npm run test:release",
+    "type-check": "tsc --noEmit",
+    "ui": "vite",
     "version": "changeset version && node ./.changeset/fix-changelog.js && npm install --package-lock-only",
-    "prepare": "node -e \"if (!process.env.CI) { require('child_process').execSync('npx husky', {stdio: 'inherit'}) }\"",
-    "qa:full": "npm run clean && npm run build && npm run type-check && npm run lint:fix && npm run format && npm run type-check && npm run test:coverage && npm run build:exe && cd workbench-ui && npm run build && cd ..",
-    "build:release": "npm run clean && npm run build && npm run build:exe && npm run build:manifest"
+    "wasm:copy": "tsx scripts/copy-wasm-assets.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
