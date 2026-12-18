@@ -61,22 +61,30 @@ Thank you for your interest in contributing to Concatenator! This document provi
 
 | Command                   | Description                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run dev`             | Start the development server with hot reload                                              |
 | `npm run build`           | Build the production bundle                                                               |
+| `npm run build:cli`       | Bundle the CLI into a standalone ESM executable (`dist/cli/index.js`) via `esbuild`       |
+| `npm run build:exe`       | Build the single executable application (SEA) (alias)                                     |
+| `npm run build:manifest`  | Generate SHA256SUMS for built artifacts                                                   |
+| `npm run build:sea`       | Execute the SEA build pipeline for single executable application                          |
+| `npm run clean`           | Remove build artifacts (`dist/`, `src/cli/web-assets.ts`)                                 |
+| `npm run dev`             | Start the development server with hot reload                                              |
+| `npm run format`          | Format all files with Prettier                                                            |
+| `npm run format:check`    | Verify code formatting with Prettier without modifying files                              |
+| `npm run lint`            | Run ESLint across the codebase                                                            |
+| `npm run lint:fix`        | Run ESLint and automatically fix fixable issues                                           |
+| `npm run pre-release`     | Pre-release hook for local verification                                                   |
+| `npm run prepublishOnly`  | Automatically run `type-check` and full `build` before `npm publish`                      |
 | `npm run preview`         | Preview the production build locally in Browser Mode (`vite.config.ts#preview.proxy: {}`) |
-| `npm run lint`            | Run TypeScript type checking                                                              |
+| `npm run qa:full`         | Run full local QA pipeline (clean, build, type-check, lint, format, coverage, SEA, UI)    |
 | `npm test`                | Run unit tests with Vitest                                                                |
 | `npm run test:coverage`   | Run unit tests with coverage report                                                       |
 | `npm run test:e2e`        | Run E2E tests with Playwright                                                             |
-| `npm run test:e2e:ui`     | Run E2E tests with Playwright UI mode                                                     |
 | `npm run test:e2e:debug`  | Run E2E tests in debug mode                                                               |
 | `npm run test:e2e:headed` | Run E2E tests in headed mode (visible browser)                                            |
-| `npm run build:sea`       | Execute the SEA build pipeline for single executable application                          |
-| `npm run build:exe`       | Build the single executable application (SEA) (alias)                                     |
-| `npm run build:manifest`  | Generate SHA256SUMS for built artifacts                                                   |
+| `npm run test:e2e:static` | Build and run Playwright E2E tests against the static production bundle                   |
+| `npm run test:e2e:ui`     | Run E2E tests with Playwright UI mode                                                     |
 | `npm run test:release`    | Audit release candidate (GPG + SHA256)                                                    |
-| `npm run pre-release`     | Pre-release hook for local verification                                                   |
-| `npm run clean`           | Remove build artifacts (dist/, web-assets.ts)                                             |
+| `npm run type-check`      | Run TypeScript type checking (`tsc --noEmit`)                                             |
 
 ---
 

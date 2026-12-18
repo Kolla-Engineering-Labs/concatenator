@@ -3,6 +3,26 @@
   "version": "0.9.9",
   "description": "Professional-grade utility for LLM context management",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kolla-Engineering-Labs/concatenator.git"
+  },
+  "homepage": "https://github.com/Kolla-Engineering-Labs/concatenator#readme",
+  "bugs": {
+    "url": "https://github.com/Kolla-Engineering-Labs/concatenator/issues"
+  },
+  "keywords": [
+    "llm",
+    "context",
+    "concatenator",
+    "cli",
+    "prompt-engineering",
+    "codebase",
+    "tokens",
+    "tiktoken",
+    "tree-sitter",
+    "local-first"
+  ],
   "publishConfig": {
     "access": "public"
   },
@@ -11,7 +31,7 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "concatenator": "./dist/cli/index.ts"
+    "concatenator": "./dist/cli/index.js"
   },
   "files": [
     "dist/cli/index.js",

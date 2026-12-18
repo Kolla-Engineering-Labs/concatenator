@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.9] - 2026-12-16
+## [0.9.9] - 2026-12-17
 
 ### Minor Changes
 
@@ -13,6 +13,10 @@
   - **Web De-concatenation Un-Neutralization:** Un-neutralized extracted file content during web de-concatenation so escaped delimiters and backticks are restored accurately.
   - **Output Format Centralization & PDF Purge:** Centralized supported output formats (`text`, `markdown`, `xml`), hardened VFS boundaries, and removed legacy PDF export code and documentation references.
   - **SonarQube Remediation:** Resolved security, accessibility, and test assertion findings across the codebase.
+
+  ### Packaging & Preview Hardening
+  - **npm CLI Distribution (`package.json`, `src/core/parsers/TreeSitterService.ts`):** Added `esbuild` CLI bundling (`dist/cli/index.js`) with build-time `__KEL_VERSION__` injection, a `"files"` whitelist (reducing the tarball from 561 files to 6), `prepublishOnly` type-check/build gating, and bundled WASM path resolution in `loadWasmBuffer()`.
+  - **Vercel Preview Hostname Guard (`src/web/utils/envGuards.ts`):** Added a runtime `*.vercel.app` hostname check so the **Load Sample Project** button renders deterministically on all Vercel preview deployments while remaining hidden on `concatenator.kolla-engineering-labs.dev`.
 
   ### Testing & Documentation
   - **Unit & Coverage Tests (`tests/UploadZone.test.tsx`, `tests/useFileProcessing.coverage.test.ts`):** Added unit tests covering tri-state `isConnected` visibility (`false`, `true`, `null`), **Load Sample Project** click and event-propagation behavior, dropzone drag/drop/keyboard interactions, minimized processing cancellation, client-side Browser Mode export fallback, and `importError` recording when Browser Mode target selection yields no hydrated file contents.

@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
-**Current Version:** v0.9.9-rc (Release Candidate Pipeline)
-**Last Updated:** 2026-12-16
+**Current Version:** v0.9.9 (Release Candidate Pipeline)
+**Last Updated:** 2026-12-17
 
 ## Active Context & Architecture
 
@@ -10,6 +10,7 @@
 - **CLI Command Routing:** Queued refactor for CLI execution into a strict Command Pattern architecture to decouple file system utilities from command flags.
 - **Web VFS Memory Optimization:** Planning the replacement of `JSZip` with `fflate` in the browser to stream compression in chunks.
 - **Husky Tiering:** `pre-commit` restricted to fast static analysis (types, linting, unit tests); heavy E2E suites relegated to `pre-push` to maintain developer velocity.
+- **Distribution & Release Pipelines (`v0.9.9`):** npm CLI packaging (`esbuild` ESM bundle at `dist/cli/index.js` with whitelisted `"files"` and bundled WASM resolution) and Node 22 SEA release pipelines are live for `v0.9.9`.
 
 ## Pending Roadmap Tasks (Immediate Focus)
 
