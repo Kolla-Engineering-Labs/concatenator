@@ -1,18 +1,6 @@
 # Concatenator Roadmap
 
-This document outlines the strategic trajectory for Concatenator, mapping the progression from the current release through to v2.0.0. Our overarching objective is to evolve the project from a highly functional utility into an industrial-grade standard for LLM context management, anchored in local-first principles and Clean Architecture.
-
-## v1.0.0: Protocol Stability Release (General Availability)
-
-_Target: Architectural Freeze, Security Auditing, and Zero-Dependency Portability_
-
-v1.0.0 marks the transition to a stable, production-ready standard. The core architecture will be frozen to guarantee backward compatibility.
-
-- **API & Schema Guarantee:** Committing to strict backward compatibility for the `@concatenator/core` engine API, CLI execution flags, and the local-first UI state schemas (localStorage VFS structures).
-- **The Pre-Matter Header Resolution:** Complete migration from Post-Matter EOF manifests to Pre-Matter Headers. This structural shift guarantees $O(1)$ stream memory processing, allowing `fflate` to intercept payload manifests and execute `fs.lstatSync` zero-trust boundary checks before any file content is buffered to disk.
-- **Phase C: Zero-Trust Security Auditing:** Hardening the local `127.0.0.1` API perimeter, enforcing strict CORS boundaries, and validating ephemeral cryptographic handshakes. All code must explicitly pass Snyk vulnerability scans and SonarCloud quality gates before merge.
-- **Phase D: Core Engine Scaling:** Stress-testing the $O(n)$ extraction engine against massive monorepo payloads to guarantee V8 memory stability under heavy stream loads.
-- **Phase E: Node 22 SEA Validation:** Final, rigorous validation of the standalone Node 22 Single Executable Application payload, ensuring flawless operation in offline, air-gapped enterprise environments.
+This document outlines the strategic trajectory for Concatenator, mapping the progression from core hardening through v2.0.0 and beyond. Our objective is to build a fast, reliable, local-first standard for LLM context management—engineered for solo developers, tiny 2–5 person teams, and SMBs who want **Zero-Cloud privacy by design** without bloated SaaS overhead.
 
 ## v0.9.0: The Security & Decoupling Sprint (Phase C)
 
@@ -29,38 +17,53 @@ The primary objective of v0.9.0 is to dismantle existing technical debt—specif
 ### VFS Sandboxing & Threat Mitigation
 
 - **Directory Traversal Guardrails:** Hardening the De-concatenate VFS to strictly prevent relative path escaping (`../`) and unauthorized "Franken-project" overwrites.
-- **Injection Neutralization Audits:** Mathematical verification of our backtick and marker escaping protocols to ensure zero-day prompt injection resilience against complex LLM payloads.
+- **Injection Neutralization Audits:** Mathematical verification of our backtick and marker escaping protocols to ensure prompt injection resilience against complex LLM payloads.
 
 ## v0.9.5: Operations, Governance & Pipeline Maturity
 
-_Target: Enterprise Readiness and Quality Gating_
+_Target: Production Readiness and Quality Gating_
 
-This release focuses on solidifying our CI/CD pipeline and ensuring the codebase is ready for widespread adoption and contribution.
+This release focuses on solidifying our CI/CD pipeline and ensuring the codebase is ready for widespread adoption and community contribution.
 
 - **CI/CD Lockdown:** Strict enforcement of Husky pre-commit hooks, SonarCloud static analysis for code smells, and Snyk vulnerability scanning in all automated workflows.
-- **Semantic Release Governance:** Finalizing the Changesets integration for automated, deterministic semantic versioning and changelog generation.
-- **Test Coverage Baselines:** Establishing and enforcing minimum coverage thresholds across the newly decoupled core engine and CLI namespaces.
+- **Semantic Release Governance:** Finalizing Changesets integration for automated, deterministic semantic versioning and changelog generation.
+- **Test Coverage Baselines:** Establishing and enforcing minimum coverage thresholds across the newly decoupled core engine, CLI, and workbench namespaces.
 
 ## v1.0.0: Protocol Stability Release (General Availability)
 
 _Target: Architectural Freeze, Security Auditing, and Zero-Dependency Portability_
 
-v1.0.0 marks the transition to a stable, production-ready standard. The core architecture will be frozen to guarantee backward compatibility.
+v1.0.0 marks the transition to a stable, production-ready open-source standard. The core architecture will be frozen to guarantee backward compatibility, and the core CLI, VFS sandboxing, and local Workbench remain **free and open-source forever**.
 
-- **API & Schema Guarantee:** Committing to strict backward compatibility for the `@concatenator/core` engine API, CLI execution flags, and the local-first UI state schemas (localStorage VFS structures).
-- **Phase C: Zero-Trust Security Auditing:** Hardening the local `127.0.0.1` API perimeter, enforcing strict CORS boundaries, and validating ephemeral cryptographic handshakes. All code must explicitly pass Snyk vulnerability scans and SonarCloud quality gates before merge.
-- **Phase D: Core Engine Scaling:** Stress-testing the $O(n)$ extraction engine against massive monorepo payloads to guarantee V8 memory stability.
-- **Phase E: Node 22 SEA Validation:** Final, rigorous validation of the standalone Node 22 Single Executable Application payload, ensuring flawless operation in offline, air-gapped enterprise environments.
-- **Open-Source Distribution Baseline:** Formalizing the standard NPM and Homebrew distribution channels for the community edition.
+- **API & Schema Guarantee:** Committing to strict backward compatibility for the `@concatenator/core` engine API, CLI execution flags, and local-first UI state schemas (`localStorage` VFS structures).
+- **The Pre-Matter Header Resolution:** Complete migration from Post-Matter EOF manifests to Pre-Matter Headers. This structural shift guarantees $O(1)$ stream memory processing, allowing `fflate` to intercept payload manifests and execute `fs.lstatSync` zero-trust boundary checks before any file content is buffered to disk.
+- **Zero-Trust Local Perimeter Auditing:** Hardening the local `127.0.0.1` API perimeter, enforcing strict CORS boundaries, and validating ephemeral local handshakes. All releases must pass Snyk vulnerability scans and SonarCloud quality gates.
+- **Core Engine Scaling:** Stress-testing the $O(n)$ extraction engine against large monorepo payloads to guarantee V8 memory stability under heavy stream loads.
+- **Node 22 SEA Validation:** Final validation of the standalone Node 22 Single Executable Application payload, ensuring zero-dependency operation in offline local environments.
+- **Open-Source Distribution Baseline:** Formalizing automated NPM (`@kolla/concatenator` via OIDC Trusted Publishing), Homebrew, and GitHub Release distribution channels for the community edition. Standalone Node 22 SEA binaries ship unsigned with SHA-256 checksums and GPG-signed release manifests (with optional SignPath Foundation open-source signing for Windows).
 
-## v2.0.0: The Enterprise Context Engine
+## v2.0.0: Semantic Context & Team Velocity (Open-Core Pro)
 
-_Target: Semantic Intelligence, Deterministic Patching, and SMB Commercialization_
+_Target: Token Efficiency, Deterministic Patching, and Local-First Commercialization for Solo Devs, Tiny Teams & SMBs_
 
-v2.0.0 will shift Concatenator from a static text-bundler into an intelligent, semantic transport layer designed for SMBs requiring strict compliance and data loss prevention (DLP).
+v2.0.0 evolves Concatenator from a static text-bundler into an intelligent, semantic context engine—focused on slashing LLM API token burn, preventing mangled round-trip edits, and keeping 2–5 person dev shops aligned without introducing cloud servers or forced subscriptions.
 
-- **AST-Aware Chunking (Tree-sitter Pruning):** Integrating native Tree-sitter libraries to perform semantic AST thinning. This extracts structural signatures (imports, types, class definitions) while replacing implementation logic with `pass` statements, drastically reducing token burn.
-- **Deterministic Patching Schema:** Augmenting our Post-Matter Manifest to require LLMs to emit changes in a strict, formalized schema (e.g., JSON/YAML) before triggering the `fflate` Web-Stream reconstruction, bypassing the fragility of fuzzy raw-text diff matching.
-- **Pre-Context Middleware Compression:** Aggressively compressing internal type definitions and manifest schemas before they reach the model's context window, ensuring the LLM spends its attention entirely on the source code.
-- **Deterministic Speculative Edits:** Leveraging the fact that code edits have a strong prior on draft tokens to predict and validate unchanged code blocks during the generation stream, accelerating file application speeds natively on the client side.
-- **SMB Premium Pivot:** Commercializing a premium license offering VFS Sandboxing, advanced AST pruning, and cryptographic ephemeral tokens for multi-agent local handshakes, targeting enterprise developers terrified of autonomous agents corrupting their local VFS.
+- **AST-Aware Chunking (Tree-sitter Pruning):** Integrating Tree-sitter for mainstream web and backend languages (TypeScript/JavaScript, Python, PHP, Go, etc.) to perform semantic AST thinning and dependency-graph slicing—extracting structural signatures (imports, types, class/function definitions) while omitting irrelevant implementation bodies to drastically cut token burn.
+- **Deterministic Patching Schema:** Extending the Pre-Matter protocol with a strict, formalized patch schema (JSON/YAML) prior to `fflate` Web-Stream reconstruction, eliminating the fragility of fuzzy raw-text diff matching and retiring legacy EOF manifests.
+- **Pre-Context Middleware Compression:** Compressing internal type definitions and manifest boilerplate before payloads reach the model's context window so the LLM spends its attention budget on actual source code.
+- **Shareable Git-Tracked Team Presets:** Allowing 2–5 person teams and agencies to commit project context profiles (ignore rules, target slices, token budgets) directly to Git so every developer packages consistent context with zero manual setup.
+- **Open-Core Pro Licensing (Zero-Cloud, No Forced Subscriptions):** Keeping the entire v1.x utility free and open-source while funding ongoing development through offline-verifiable Ed25519 license keys (zero license-server polling, zero source-code telemetry):
+  - **Sprint Passes (14–30 days, non-renewing):** Low-friction burst access for legacy migrations, client audits, or real-world trials.
+  - **Solo Pro & Tiny Team Packs (up to 5 seats):** Annual updates with **Perpetual Fallback**—buy once, receive 12 months of updates, and keep permanent ownership of your last eligible version even if you never renew.
+- **OS Binary Signing & Notarization:** Enrolling in the Apple Developer Program (macOS `codesign` + `notarytool`) and commercial Windows Authenticode signing (e.g., Azure Trusted Signing) in CI so commercial Pro binaries pass Gatekeeper and SmartScreen with zero OS security warnings.
+
+## v3.0.0: Regulated & Enterprise Extensions (Demand-Driven / Funded NRE)
+
+_Target: Air-Gapped Enclaves, Compliance Tooling, and Multi-Agent Governance_
+
+Concatenator's self-funded roadmap strictly prioritizes solo developers, tiny teams, and SMBs. The capabilities below are **not** on the active development schedule and will only be engineered if funded through milestone-based Non-Recurring Engineering (NRE) contracts or enterprise sponsorship:
+
+- **Data Loss Prevention (DLP) & Policy Gates:** Configurable secret-redaction pipelines and organizational export policies.
+- **Multi-Agent Local Governance:** Cryptographic ephemeral tokens and policy-enforced sandboxes for autonomous multi-agent tool handshakes.
+- **Compliance & Audit Packages:** Tamper-evident Ed25519 audit logs, SARIF compliance exports, and formal SOC 2 Type II / ISO 27001 documentation.
+- **Regulated & Legacy Enclave Support:** Extended legacy AST grammars (e.g., COBOL, SystemVerilog/VHDL), hardware TPM node-locking, SSO/Active Directory integration, and priority SLAs.

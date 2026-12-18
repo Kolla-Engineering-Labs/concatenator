@@ -57,7 +57,7 @@ Always verify the publisher in your OS security prompts before running the execu
 
 ### Binary Verification
 
-Beyond OS-level signing, we provide a **GPG-signed manifest** for every official release. This allows you to verify binary integrity even if OS certificate chains are compromised or unavailable (e.g., in air-gapped systems). We explicitly encourage establishing cryptographic chain-of-custody before executing standalone binaries on Enterprise systems.
+Beyond OS-level signing, we provide a **GPG-signed manifest** for every official release. This allows you to verify binary integrity even if OS certificate chains are compromised or unavailable (e.g., in air-gapped systems). We explicitly encourage establishing cryptographic chain-of-custody before executing standalone binaries in production or air-gapped environments.
 
 - **Manifest File**: `SHA256SUMS.asc` (Standard SHA-256 hashes inside a PGP Clearsigned Message).
 - **Architect PGP Fingerprint**: `4A21 4627 3B7B 0A35 4C41  4753 5B22 4C5F 51E6 10EF`
