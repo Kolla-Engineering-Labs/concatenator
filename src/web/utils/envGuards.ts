@@ -12,5 +12,6 @@ export function isSampleProjectEnabled(
   loc: LocationLike = window.location
 ): boolean {
   if (isVercelPreview) return true
+  if (loc.hostname.endsWith('.vercel.app')) return true
   return LOCAL_HOSTS.has(loc.hostname) && loc.port === VITE_PREVIEW_PORT
 }
