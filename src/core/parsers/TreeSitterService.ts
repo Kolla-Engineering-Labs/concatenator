@@ -50,6 +50,7 @@ export async function loadWasmBuffer(assetPath: string): Promise<Uint8Array> {
         const packageRoot = join(baseDir, '../../..')
 
         const candidatePaths = [
+          join(baseDir, '..', normalizedKey), // Bundled CLI: dist/cli/index.js -> dist/wasm/...
           join(packageRoot, 'public', normalizedKey),
           join(packageRoot, 'dist', normalizedKey),
           join(process.cwd(), normalizedKey), // Keep as absolute final fallback for SEA
