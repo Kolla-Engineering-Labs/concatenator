@@ -30,21 +30,24 @@ We use GitHub's native **Private Vulnerability Reporting** feature to ensure sec
 
 - **No silent file access**: All file operations require explicit user interaction (drag-and-drop or file picker)
 - **No persistent permissions**: The browser does not retain file system permissions between sessions
-- **Path Traversal Protection**: All paths are sanitized and verified to stay within the user-granted scope using standard resolution (`fs.realpathSync`) to block ".." or malicious symlink escapes.
+- **Path Traversal & Symlink Protection**: All paths are sanitized and verified to stay within the user-granted scope using both `fs.lstatSync` symlink rejection (default: symlinks not followed) and canonical resolution (`fs.realpathSync`) inside `UnifiedCrawler` / `PathValidator` to block `..` or malicious symlink escapes.
 
 ### 🛡️ Network & API Security
 
 Concatenator implements a multi-layered defense to protect your local machine from unauthorized access when running the API server:
 
 - **Localhost Binding**: The API server binds strictly to `127.0.0.1`. This ensures that external machines on your local network (LAN) cannot probe or access the server.
+- **Session Lifecycle & Locking**: When launched via `--ui` or `start`, Concatenator scopes the local session with `.concatenator.lock`, monitors active tabs via a heartbeat watchdog ("dead man's switch"), and exposes a token-protected `POST /api/shutdown` endpoint for graceful teardown so background servers do not linger.
 - **Readiness Probe (`/api/health` or `/health`)**: A lightweight endpoint providing server status, version, and uptime. It is explicitly excluded from the API Token Guard to allow the CLI to verify server readiness before launching the browser. No sensitive data or file access is exposed via this probe.
-- **API Token Guard**: All sensitive API endpoints (VFS, file read, config) are protected by a mandatory `X-Concatenator-Token` header.
+- **API Token Guard**: All sensitive API endpoints (VFS, file read, config, shutdown) are protected by a mandatory `X-Concatenator-Token` header.
   - **How it works**: The server reads a token from the `CONCATENATOR_API_TOKEN` environment variable (or `KEL_TEST_TOKEN` when `NODE_ENV=test` to guarantee deterministic E2E token isolation).
   - **Protection**: This prevents malicious websites or local bots from triggering filesystem operations on your machine via CSRF or simple automated probing. See the [API Security guide](./CONTRIBUTING.md#api-security) for instructions on generating and setting this token.
 - **Worker Sandboxing (`X-Worker-Id`)**: Each Playwright test worker (and each browser session) injects a numeric `X-Worker-Id` header. The server routes this header to a worker-specific `.concatenate-ignore` file, ensuring parallel sessions never corrupt shared server state.
-- **Payload Circuit Breakers**: The `POST /api/concatenate` controller enforces a 50 MB JSON body ceiling (`MAX_PAYLOAD_BYTES`) and `POST /api/ignore-list` enforces a 1 MB ceiling. Payloads exceeding these limits immediately trigger `req.destroy()` (TCP connection termination) and respond with `413 Payload Too Large` (or `400 Bad Request` on `/api/ignore-list`) — preventing memory exhaustion and slow-loris style payload attacks.
+- **Payload & Manifest Circuit Breakers**:
+  - `POST /api/concatenate` enforces a 50 MB JSON body ceiling (`MAX_PAYLOAD_BYTES`, responding `413 Payload Too Large`), and `POST /api/ignore-list` enforces a 1 MB ceiling (`400 Bad Request`). Oversized requests immediately trigger `req.destroy()` (TCP connection termination) to prevent memory exhaustion and slow-loris style payload attacks.
+  - Pre-Matter parsing enforces a default 5 MB cumulative header ceiling (`DEFAULT_MAX_MANIFEST_BYTES`, configurable via `options.maxManifestBytes`) in `ManifestInterceptorStream`, aborting oversized or malformed preambles with `ManifestSizeExceededError`.
 - **Static Deployment & Browser Mode Guard (`ApiClient.hasLocalBackend()`)**: When served from non-loopback static hosts (e.g., Vercel), client-side API calls (`/api/config`, `/api/ignore-list`, `/api/vfs`, `/api/pulse`, `/api/security-info`) are short-circuited so the browser never issues unauthenticated or 404-generating backend probes. Both `UploadZone` and `useFileProcessing` evaluate Browser Mode as `!ApiClient.hasLocalBackend() || isConnected === false`, routing exports 100% client-side via `@concatenator/core` on static hosts and disconnected local previews (`npx vite preview`, which disables API proxying via `preview.proxy: {}` in `vite.config.ts`).
-- **PATH-Independent Subprocess Execution**: Build and CLI utilities avoid PATH-dependent executable lookups (`scripts/build-sea.js` invokes `tsx` through `process.execPath`, and `src/cli/cli-utils.ts` uses `/bin/ls`) to prevent PATH-hijacking vectors.
+- **PATH-Independent Subprocess Execution**: Build and CLI utilities avoid PATH-dependent executable lookups to prevent PATH-hijacking vectors (`scripts/build-sea.js` invokes `tsx` through `process.execPath`, `src/cli/cli-utils.ts` uses `/bin/ls`, and `scripts/sign-utils.ts` pins macOS signing tools to SIP-protected absolute paths: `/usr/bin/codesign`, `/usr/bin/xcrun`, and `/usr/sbin/spctl`). Windows `signtool.exe` remains `PATH`-resolved until `v2.0.0` (dormant in `v1.x`) because it resides under versioned Windows Kits SDK directories on CI runners.
 
 ### 🖋️ Binary Integrity (Code Signing)
 
@@ -96,7 +99,7 @@ gpg --import gpg-key.asc
 gpg --verify SHA256SUMS.asc
 
 # 3. Verify the SHA-256 hash of the binary matches the manifest
-shasum -a 256 -c SHA256SUMS.asc
+shasum -a 256 --ignore-missing -c SHA256SUMS.asc
 
 # 4. (Optional) Verify via GitHub Attestations if artifacts were downloaded from GitHub Releases
 gh attestation verify ./concatenator-windows-x64.exe -o Kolla-Engineering-Labs
@@ -157,8 +160,8 @@ Security updates will be released as patch versions (e.g., `1.0.1`). We recommen
 
 ## Acknowledgments
 
-We thank the security researchers and community members who have responsibly disclosed vulnerabilities. Your efforts help keep Concatenator safe for all users.
+We thank the security researchers and community members who responsibly disclosed vulnerabilities. Your efforts help keep Concatenator safe for all users.
 
 ---
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
