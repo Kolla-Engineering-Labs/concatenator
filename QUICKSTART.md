@@ -86,10 +86,10 @@ Perfect for CI/CD pipelines, batch processing, or terminal-centric workflows.
 
 ```bash
 # Run directly with npx
-npx @kolla/concatenator --help
+npx @kolla-labs/concatenator --help
 
 # Or install globally
-npm install -g @kolla/concatenator
+npm install -g @kolla-labs/concatenator
 
 # (Contributors) Link from a local clone
 npm link
