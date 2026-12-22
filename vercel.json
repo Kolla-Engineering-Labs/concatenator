@@ -1,4 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "bash scripts/vercel-build-gate.sh"
+  "ignoreCommand": "bash scripts/vercel-build-gate.sh",
+  "headers": [
+    {
+      "source": "/.well-known/gpg-key.asc",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pgp-keys; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ]
 }

@@ -160,21 +160,32 @@ if (sourceDateEpoch) {
 // Here we ensure any assets mapped into the blob are sorted alphabetically
 const assets = {}
 const distAssetsDir = join(rootDir, 'dist')
+const EXCLUDED_DIST_DIRS = new Set(['sea', 'cli', '.well-known'])
+const EXCLUDED_DIST_FILES = new Set([
+  'concatenator-bundle-stats.html',
+  'SHA256SUMS',
+  'SHA256SUMS.asc',
+  'public.key',
+  'concatenator',
+  'concatenator.exe',
+])
+
 if (existsSync(distAssetsDir)) {
   const walk = (dir) => {
+    const isRootDist = dir === distAssetsDir
     const files = readdirSync(dir).sort((a, b) => a.localeCompare(b))
     for (const file of files) {
       const fullPath = join(dir, file)
       const stats = statSync(fullPath)
       if (stats.isDirectory()) {
-        // Skip SEA and versioned output dirs to avoid recursion
-        if (file !== 'sea' && !file.startsWith('v')) {
-          walk(fullPath)
+        // Skip SEA, CLI, well-known, and versioned output dirs to avoid recursion/bloat
+        if (isRootDist && (EXCLUDED_DIST_DIRS.has(file) || /^v\d/.test(file))) {
+          continue
         }
+        walk(fullPath)
       } else {
         // Skip non-deterministic or unnecessary artifacts
-        if (file.endsWith('.map') || file === 'concatenator-bundle-stats.html')
-          continue
+        if (file.endsWith('.map') || EXCLUDED_DIST_FILES.has(file)) continue
 
         const relPath = relative(distAssetsDir, fullPath).replace(/\\/g, '/')
         // Use relative path from rootDir for the source file to ensure determinism

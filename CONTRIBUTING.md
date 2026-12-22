@@ -90,10 +90,10 @@ Thank you for your interest in contributing to Concatenator! This document provi
 
 ## 🚀 CI/CD & Automated SEA Release Pipeline
 
-Official releases strictly trigger on tag creation matching `v*` via `.github/workflows/release-sea-binaries.yml`. The release architecture uses a **Multi-Job Matrix Strategy**:
+Official releases strictly trigger on tag creation matching `v*` via `.github/workflows/release.yml`. The release architecture uses a **Multi-Job Matrix Strategy**:
 
-1. **Job 1 (`build`)**: Runs a parallel matrix on `ubuntu-latest`, `macos-latest`, and `windows-latest`. Each runner executes `npm ci` followed by `npm run build:sea`, uploading platform-specific binaries (`concatenator-linux-x64`, `concatenator-macos-x64`, `concatenator-windows-x64.exe`) as GitHub Actions artifacts.
-2. **Job 2 (`publish`)**: A dependent job (`needs: build`) running on `ubuntu-latest`. It downloads all platform artifacts into `dist/sea/`, computes `SHA256SUMS`, signs the manifest using the imported repository secrets (`GPG_PRIVATE_KEY` / `GPG_PASSPHRASE`) to generate `SHA256SUMS.asc`, and attaches all payload artifacts to the GitHub Release via `gh release upload`.
+1. **Job 1 (`build`)**: Runs a parallel matrix on `ubuntu-latest`, `windows-latest`, and `macos-latest`. Each runner executes a two-pass deterministic build (`npm run build` + `npm run build:exe`) pinned to `SOURCE_DATE_EPOCH`, generates an `actions/attest-build-provenance@v2` attestation, and uploads the platform binary artifact.
+2. **Job 2 (`release`)**: A dependent job (`needs: build`) running on `ubuntu-latest`. It stages `concatenator-linux-x64`, `concatenator-windows-x64.exe`, and `concatenator-macos-arm64` into `dist/`, generates `SHA256SUMS`, produces a GPG **clearsigned** manifest (`SHA256SUMS.asc`) using an isolated Ed25519 `[S]` subkey (`GPG_PRIVATE_KEY` / `GPG_PASSPHRASE`), exports `public.key`, and publishes via `softprops/action-gh-release@v2`.
 
 ---
 
@@ -118,7 +118,7 @@ The `scripts/build-sea.js` script will attempt to sign the binary if the followi
 - `APPLE_TEAM_ID`: Your Apple Team ID.
 
 > [!NOTE]
-> If these variables are missing, the build will skip certified signing and fall back to **ad-hoc signing** on macOS. This produces a functional binary for local development, but users will encounter Gatekeeper prompts. See [macOS Security & Non-Certified Builds](./docs/MACOS_SECURITY.md) for details. CI builds for official releases MUST have these secrets configured for notarization.
+> If these variables are missing, the build skips certified OS signing and falls back to **ad-hoc signing** on macOS (leaving Windows binaries unsigned). This produces functional executables, though users will encounter SmartScreen or Gatekeeper prompts. See [macOS Security & Non-Certified Builds](./docs/MACOS_SECURITY.md) for handling Gatekeeper prompts, and [SECURITY.md](./SECURITY.md) for the staged signing roadmap—`v0.9.9`–`v1.0.0` rely on ad-hoc macOS signing and GPG-clearsigned `SHA256SUMS.asc`, with commercial Authenticode and Apple notarization secrets targeted for `v2.0.0`.
 
 ---
 

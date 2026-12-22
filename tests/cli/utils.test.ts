@@ -112,9 +112,6 @@ vi.mock('../../src/core/ignore/IgnoreEngine.js', () => {
 vi.mock('../../src/cli/web-assets.js', () => ({
   webAssets: {},
 }))
-vi.mock('../../src/cli/webAssets.js', () => ({
-  webAssets: {},
-}))
 
 // Mock engine
 vi.mock('../../src/core/engine.js', () => ({

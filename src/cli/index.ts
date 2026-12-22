@@ -132,7 +132,7 @@ program
   .description(
     'Verify the integrity of a binary by checking its SHA256 hash against the GPG-signed SHA256SUMS.asc manifest.\n\n' +
       'Example for deep cryptographic debugging:\n' +
-      '  $ npx @kolla/concatenator verify ./concatenator-windows-x64.exe --verbose'
+      '  $ npx @kolla-labs/concatenator verify ./concatenator-windows-x64.exe --verbose'
   )
   .option('-m, --manifest <path>', 'Explicit path to SHA256SUMS.asc')
   .option('-v, --verbose', 'Show deeper cryptographic debugging output')

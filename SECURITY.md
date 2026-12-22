@@ -48,32 +48,38 @@ Concatenator implements a multi-layered defense to protect your local machine fr
 
 ### 🖋️ Binary Integrity (Code Signing)
 
-Concatenator binaries for Windows and macOS are cryptographically signed to ensure that the code has not been tampered with after being built.
+OS-level code signing rolls out in three stages. Prior to full cross-platform signing, unsigned Windows prompts (SmartScreen) and macOS warnings (Gatekeeper) are expected—use the GPG-signed `SHA256SUMS.asc` manifest in [Binary Verification](#binary-verification) as the primary integrity check across all official releases.
 
-- **Windows**: Signed using `signtool.exe` with a valid developer certificate.
-- **macOS**: Signed using `codesign` and notarized by Apple for official releases. Community or development builds may use **ad-hoc signing** to preserve user privacy and autonomy. See [macOS Security & Non-Certified Builds](./docs/MACOS_SECURITY.md) for more information.
+| Release Stage              | Windows Executables                                | macOS Executables                                      | Primary Integrity Check                     |
+| :------------------------- | :------------------------------------------------- | :----------------------------------------------------- | :------------------------------------------ |
+| **`v0.9.9` – `v1.0.0`**    | Unsigned standalone SEA binaries                   | **Ad-hoc signed**; not Apple-notarized                 | Ed25519 `SHA256SUMS.asc` (`verify` / `gpg`) |
+| **Post-`v1.0.0` (`v1.x`)** | Open-source signing via **SignPath.io** (planned)  | **Ad-hoc signed** (notarization targeted for `v2.0.0`) | SignPath.io (Windows) + `SHA256SUMS.asc`    |
+| **`v2.0.0` (Target)**      | Commercial Authenticode signing via `signtool.exe` | Apple Developer ID (`codesign`) + notarization         | OS signing + `SHA256SUMS.asc`               |
 
-Always verify the publisher in your OS security prompts before running the executable.
+Community and development macOS builds also use **ad-hoc signing**; see [macOS Security & Non-Certified Builds](./docs/MACOS_SECURITY.md) for handling Gatekeeper prompts prior to `v2.0.0` notarization. Check the checksum manifest—and verify the publisher in your OS security prompts once code signing is active for your platform and release—before running the executable.
 
 ### Binary Verification
 
-Beyond OS-level signing, we provide a **GPG-signed manifest** for every official release. This allows you to verify binary integrity even if OS certificate chains are compromised or unavailable (e.g., in air-gapped systems). We explicitly encourage establishing cryptographic chain-of-custody before executing standalone binaries in production or air-gapped environments.
+For every official release, we provide a **GPG-signed manifest** so you can establish cryptographic chain-of-custody before running a standalone binary—serving as the primary check prior to OS signing, and remaining an independent check even once OS certificates are active (including in air-gapped environments or when OS certificate chains are unavailable).
 
 - **Manifest File**: `SHA256SUMS.asc` (Standard SHA-256 hashes inside a PGP Clearsigned Message).
-- **Architect PGP Fingerprint**: `4A21 4627 3B7B 0A35 4C41  4753 5B22 4C5F 51E6 10EF`
+- **Key Algorithm**: Ed25519 (Curve 25519).
+- **Architect PGP Fingerprint**: `2D08 0B10 4329 E787 4DDB  7E19 0970 CC48 540A FF31`
+- **Key Identity**: `Christopher Vrooman (Kolla Engineering Labs) (Lead Architect / Release Signer) <christopher@kolla-engineering-labs.dev>`
+- **Public Key (Discovery URL)**: `https://kolla-engineering-labs.dev/.well-known/gpg-key.asc`
 
 #### Verification via NPM (Recommended)
 
 You can run our verification command directly from the npm/source layer. This allows you to establish trust in the standalone binary using the distributed npm package before executing it:
 
 ```bash
-npx @kolla/concatenator verify ./concatenator-windows-x64.exe
+npx @kolla-labs/concatenator verify ./concatenator-windows-x64.exe
 ```
 
 For deeper cryptographic debugging, append the `--verbose` flag:
 
 ```bash
-npx @kolla/concatenator verify ./concatenator-windows-x64.exe --verbose
+npx @kolla-labs/concatenator verify ./concatenator-windows-x64.exe --verbose
 ```
 
 #### Verification via Standard OS Tools
@@ -81,14 +87,18 @@ npx @kolla/concatenator verify ./concatenator-windows-x64.exe --verbose
 Alternatively, you can verify the binaries using standard OS tools and GitHub attestation features to maintain your organization's chain-of-custody protocols:
 
 ```bash
-# 1. Verify the PGP signature of the manifest
-gpg --import public.key
+# 1. Fetch the sovereign public key and inspect the fingerprint before importing
+curl -fsSL https://kolla-engineering-labs.dev/.well-known/gpg-key.asc -o gpg-key.asc
+gpg --show-keys --with-subkey-fingerprints gpg-key.asc
+gpg --import gpg-key.asc
+
+# 2. Verify the PGP signature of the manifest
 gpg --verify SHA256SUMS.asc
 
-# 2. Verify the SHA256 hash of the binary matches the manifest
+# 3. Verify the SHA-256 hash of the binary matches the manifest
 shasum -a 256 -c SHA256SUMS.asc
 
-# 3. (Optional) Verify via GitHub Attestations if artifacts were downloaded from GitHub Releases
+# 4. (Optional) Verify via GitHub Attestations if artifacts were downloaded from GitHub Releases
 gh attestation verify ./concatenator-windows-x64.exe -o Kolla-Engineering-Labs
 ```
 
@@ -151,4 +161,4 @@ We thank the security researchers and community members who have responsibly dis
 
 ---
 
-Last updated: 2026-12-16
+Last updated: 2026-12-21

@@ -1,7 +1,6 @@
 # Concatenator
 
 [![Release](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/release.yml/badge.svg)](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/release.yml)
-[![Release SEA Binaries](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/release-sea-binaries.yml/badge.svg)](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/release-sea-binaries.yml)
 [![CI & Quality Gate](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/ci.yml/badge.svg)](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/ci.yml)
 [![E2E Testing](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/e2e.yml/badge.svg)](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/e2e.yml)
 [![CodeQL](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Kolla-Engineering-Labs/concatenator/actions/workflows/github-code-scanning/codeql)
@@ -126,7 +125,7 @@ graph LR
   - **Verification**: Built-in `verify` command to check binary integrity against GPG-signed manifests.
   - **Security Center**: In-app transparency showing build hashes and architect fingerprints.
   - **Zero-Trust Token Auth**: Local Workbench server is protected by a unique API token (`CONCATENATOR_API_TOKEN`) to prevent CSRF and unauthorized LAN access.
-  - **Code Signing**: All official binaries are signed for Windows (`signtool`) and macOS (`codesign`). For non-certified macOS builds, we provide [ad-hoc signing documentation](./docs/MACOS_SECURITY.md).
+  - **Code Signing**: OS-level signing rolls out in stages—`v0.9.9`–`v1.0.0` ship unsigned Windows binaries and ad-hoc signed macOS binaries verified via Ed25519-clearsigned `SHA256SUMS.asc` (with SignPath.io planned for Windows in `v1.x`, and commercial Windows Authenticode plus Apple Developer ID notarization targeted for `v2.0.0`). See [SECURITY.md](./SECURITY.md) for the full signing roadmap and [macOS Security](./docs/MACOS_SECURITY.md) for handling Gatekeeper prompts.
 - **Release Auditing**: Integrated `test:release` script to perform dry-run audits of release candidates, verifying PGP signatures and SHA256 integrity before distribution.
 - **Privacy-First Analytics**: Lightweight usage tracking via **PostHog** to help us improve the tool. All data is collected using privacy-preserving, anonymous profiles (`person_profiles: 'identified_only'`) and initialization is cleanly skipped when `VITE_PUBLIC_POSTHOG_KEY` is unset. Static web deployments also detect non-loopback hosts via `ApiClient.hasLocalBackend()` and suppress local `/api/*` probes automatically.
 
@@ -325,10 +324,10 @@ Run directly with `npx` or install globally via npm:
 
 ```bash
 # Run without installing
-npx @kolla/concatenator --help
+npx @kolla-labs/concatenator --help
 
 # Or install globally
-npm install -g @kolla/concatenator
+npm install -g @kolla-labs/concatenator
 
 # For local development from a cloned repo, link the CLI globally:
 npm link
@@ -353,10 +352,10 @@ The generated executable will be available in `dist/sea/`.
 
 #### Automated Multi-Job Matrix Release Pipeline
 
-On tagging a new release (`v*`), our GitHub Actions workflow ([`.github/workflows/release-sea-binaries.yml`](.github/workflows/release-sea-binaries.yml)) executes a 2-stage multi-job matrix pipeline:
+On tagging a new release (`v*`), our GitHub Actions workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) executes a 2-stage multi-job matrix pipeline:
 
-1. **Job 1 (Build Matrix)**: Compiles native SEA binaries in parallel on `ubuntu-latest`, `macos-latest`, and `windows-latest` (`npm run build:sea`) and uploads platform artifacts (`concatenator-linux-x64`, `concatenator-macos-x64`, `concatenator-windows-x64.exe`).
-2. **Job 2 (Publish & Cryptographic Signing)**: Downloads all platform binaries into `dist/sea/`, generates a `SHA256SUMS` manifest, attaches a GPG detached ASCII armor signature (`SHA256SUMS.asc`), and publishes all release assets directly to GitHub Releases via `gh release`.
+1. **Job 1 (`build`)**: Compiles native SEA binaries in parallel on `ubuntu-latest`, `macos-latest`, and `windows-latest` with `SOURCE_DATE_EPOCH` pinned, verifies two-pass deterministic hashes, and emits `actions/attest-build-provenance@v2` attestations.
+2. **Job 2 (`release`)**: Downloads all platform binaries into `dist/`, generates `SHA256SUMS`, creates a GPG **clearsigned** manifest (`SHA256SUMS.asc`) using an isolated Ed25519 signing subkey, exports `public.key`, and publishes the release via `softprops/action-gh-release@v2` (automatically marking SemVer tags containing `-` as pre-releases).
 
 #### Distribution Structure
 
@@ -364,12 +363,12 @@ Concatenator follows a versioned distribution pattern to ensure reliable deploym
 
 ```
 dist/
-└── sea/
-    ├── concatenator-linux-x64        (Linux SEA Binary)
-    ├── concatenator-macos-x64        (macOS SEA Binary)
-    ├── concatenator-windows-x64.exe  (Windows SEA Binary)
-    ├── SHA256SUMS                    (Checksum Manifest)
-    └── SHA256SUMS.asc                (GPG Detached Signature)
+├── concatenator-linux-x64        (Linux x64 SEA Binary)
+├── concatenator-macos-arm64      (macOS Apple Silicon SEA Binary)
+├── concatenator-windows-x64.exe  (Windows x64 SEA Binary)
+├── SHA256SUMS                    (Checksum Manifest)
+├── SHA256SUMS.asc                (GPG Clearsigned Manifest)
+└── public.key                    (GPG Public Signing Key)
 ```
 
 #### Commands
