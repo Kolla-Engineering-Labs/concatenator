@@ -45,13 +45,27 @@ const getMimeType = (ext: string) => {
   return mimes[ext] || 'application/octet-stream'
 }
 
+const EXCLUDED_DIST_DIRS = new Set(['sea', 'cli', '.well-known'])
+const EXCLUDED_DIST_FILES = new Set([
+  'concatenator-bundle-stats.html',
+  'SHA256SUMS',
+  'SHA256SUMS.asc',
+  'public.key',
+  'concatenator',
+  'concatenator.exe',
+])
+
 function walk(dir: string, fileList: string[] = []) {
+  const isRootDist = dir === distDir
   const files = readdirSync(dir).sort()
   for (const file of files) {
     const filePath = join(dir, file)
     if (statSync(filePath).isDirectory()) {
+      if (isRootDist && (EXCLUDED_DIST_DIRS.has(file) || /^v\d/.test(file))) {
+        continue
+      }
       walk(filePath, fileList)
-    } else {
+    } else if (!file.endsWith('.map') && !EXCLUDED_DIST_FILES.has(file)) {
       fileList.push(filePath)
     }
   }
@@ -65,16 +79,6 @@ for (const filePath of files) {
   const relPath = '/' + relative(distDir, filePath).replace(/\\/g, '/')
   const ext = filePath.substring(filePath.lastIndexOf('.')).toLowerCase()
   const content = readFileSync(filePath).toString('base64')
-
-  // Exclude SEA artifacts which might be in dist/sea
-  if (relPath.startsWith('/sea/')) continue
-
-  // Skip non-deterministic or unnecessary artifacts
-  if (
-    filePath.endsWith('.map') ||
-    filePath.endsWith('concatenator-bundle-stats.html')
-  )
-    continue
 
   assets[relPath] = {
     contentType: getMimeType(ext),
