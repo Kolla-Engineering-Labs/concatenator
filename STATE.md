@@ -1,7 +1,7 @@
 # Project State: Concatenator
 
 **Current Version:** v0.9.9 (Release Candidate Pipeline)
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-21
 
 ## Active Context & Architecture
 
@@ -39,7 +39,8 @@
   - **Vite Watcher & Test Stability (`vite.config.ts`, `tests/cli/concatenate_controller.test.ts`):** Added `server.watch.ignored` patterns for `coverage`, `test-results`, `playwright-report`, and `.concatenate-ignore*` to stop Vite full-page reloads during parallel E2E runs; replaced unsupported `@codecov/vite-plugin` `logLevel` with `debug`; and stubbed EventEmitter methods (`once`, `emit`, `removeListener`) on mock `ServerResponse` objects in `concatenate_controller.test.ts`.
 
 - **Repository Hygiene, Knip Dead-Code Eradication & Dependency Pruning (`knip.json`, `package.json`, `scripts/merge-coverage.ts`, `src/core/`, `e2e/`, `workbench-ui/`):**
-  - **Knip Workspace Configuration (`knip.json`):** Established root `knip.json` covering the root and `workbench-ui` workspaces, ignoring Vite-aliased/auto-generated files (`src/cli/webAssets.ts`, `src/web/path-shim.ts`), `postject` (invoked via CLI path), and OS binaries (`gpg`, `signtool`, `spctl`), achieving 0 Knip findings across dependencies, exports, types, binaries, and files.
+  - **Knip Workspace Configuration (`knip.json`):** Established root `knip.json` covering the root and `workbench-ui` workspaces, ignoring Vite-aliased files (`src/web/path-shim.ts`; legacy `src/cli/webAssets.ts` ignore removed after retiring it), `postject` (invoked via CLI path), and OS binaries (`gpg`, `signtool`, `spctl`), achieving 0 Knip findings across dependencies, exports, types, binaries, and files.
+    Diff
   - **Dependency Hygiene (`package.json`, `package-lock.json`):** Pruned unused dependencies (`fflate`, `jspdf`, `@types/jspdf`, `@types/jszip`, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, `autoprefixer`, `lint-staged`, `tree-sitter-typescript`) and explicitly declared `@eslint/js` (`^9.39.5`) and `istanbul-lib-*` coverage packages in `devDependencies`.
   - **Orphaned File & Export Removal:** Deleted obsolete worker stubs (`useConcatenatorWorker.ts`, `concatenatorWorkerClient.ts`, `token.worker.ts`, `concatenator.worker.ts`), duplicate `src/core/builder/contracts/INeutralizer.ts`, `e2e/global-setup.ts`, and `workbench-ui/src/App.css`. Trimmed unused exports and helpers across `src/core/engine.ts`, `src/core/PathValidator.ts`, `src/core/types.ts`, `src/core/parsers/ParserUtils.ts`, `src/cli/api/controllers/concatenate.ts`, `src/lib/utils.ts`, and `e2e/`.
   - **Coverage Merger Type Safety (`scripts/merge-coverage.ts`):** Wrapped parsed Vitest and Playwright coverage maps in `createCoverageMap(...)` to satisfy strict `istanbul-lib-coverage` TypeScript definitions.
@@ -106,7 +107,7 @@
 - **Supply-Chain Hardening & Transitive CVE Remediation (`package.json`):**
   - Enforced `proxy-addr: ^2.0.8` override in `package.json` to resolve critical Snyk vulnerability `SNYK-JS-PROXYADDR-19812342` (CVE-2024-52798) in the Express dependency chain.
 
-- **In-Memory Stream Synthesis, Multi-Format Export & VFS Topology Reconciliation (`src/core/engine.ts`, `src/cli/api/controllers/concatenate.ts`, `src/web/features/concatenator/hooks/useFileProcessing.ts`, `src/web/features/concatenator/components/FileView.tsx`, `src/App.tsx`, `src/main.tsx`, `src/cli/webAssets.ts`, `tests/useFileProcessing.coverage.test.ts`, `e2e/binary-content.spec.ts`, `e2e/concatenate.spec.ts`):**
+- **In-Memory Stream Synthesis, Multi-Format Export & VFS Topology Reconciliation (`src/core/engine.ts`, `src/cli/api/controllers/concatenate.ts`, `src/web/features/concatenator/hooks/useFileProcessing.ts`, `src/web/features/concatenator/components/FileView.tsx`, `src/App.tsx`, `src/main.tsx`, `src/cli/webAassets.ts` _(removed 2026-12-21)_, , `src/cli/web-assets.ts``tests/useFileProcessing.coverage.test.ts`, `e2e/binary-content.spec.ts`, `e2e/concatenate.spec.ts`):**
   - **In-Memory Stream Synthesis & Multiplexing (`src/core/engine.ts`, `src/cli/api/controllers/concatenate.ts`):** Multiplexed `createConcatenationStream` to dynamically branch between physical disk file streaming (`createReadStream`) and in-memory payload strings (`file.content`). Updated `handleConcatenate` and `TargetPayload` interface to ingest in-memory buffers from drag-and-drop sessions without physical filesystem lookups while preserving zero-trust perimeter validations.
   - **Multi-Format Export & Industry-Standard Extension Derivation (`src/web/features/concatenator/hooks/useFileProcessing.ts`, `src/web/features/concatenator/components/FileView.tsx`, `src/App.tsx`):** Refactored `handleExport` with format matrix mapping and normalized output file extensions (`.md`, `.xml`, `.txt`, `.pdf`) across `Content-Disposition` headers and client downloads. Added interactive format selector button pill (`['text', 'markdown', 'xml']`) in `FileView.tsx` toolbar and initialized default output format state to `'text'` persisted in `useLocalStorage`.
   - **VFS Directory Topology & Node Equivalence Reconciliation (`src/web/features/concatenator/hooks/useFileProcessing.ts`):** Overhauled `processUploadedFiles` with `isSameNode` comparison to detect node equivalence across drag-and-drop sandbox boundaries, resolve path collisions by promoting richer directory context, preserve explicit empty directory markers, and reconstruct hierarchical directory topology (`dirMap`).
@@ -157,7 +158,7 @@
 
   - **CI Build Step & Unit Test Mock Stub Isolation (`.github/workflows/sonarcloud.yml`, `tests/cli/utils.test.ts`):**
   - **CI Build Preconditioning (`.github/workflows/sonarcloud.yml`):** Injected `npm run build` prior to `npm run test:coverage` in SonarCloud workflow pipeline to ensure distribution manifests and web-asset compilation artifacts are generated in clean CI environments.
-  - **Isolated Dynamic Import Stubbing (`tests/cli/utils.test.ts`):** Replaced manual runtime mock invocations with `vi.hoisted` and static `vi.mock` bindings across Node built-ins (`node:fs`, `fs`, `node:child_process`, `child_process`, `node:crypto`, `crypto`), `UIServer`, and `web-assets.js` / `webAssets.js`. Guarantees standalone Vitest CLI unit test execution without physical disk dependency on uncommitted or pre-existing build artifacts.
+  - **Isolated Dynamic Import Stubbing (`tests/cli/utils.test.ts`):** Replaced manual runtime mock invocations with `vi.hoisted` and static `vi.mock` bindings across Node built-ins (`node:fs`, `fs`, `node:child_process`, `child_process`, `node:crypto`, `crypto`), `UIServer`, and `web-assets.js` / `webAssets.js` _(removed 2026-12-21)_. Guarantees standalone Vitest CLI unit test execution without physical disk dependency on uncommitted or pre-existing build artifacts.
 
 - **Parser Strategy Test Architecture & Pure Contracts (`tests/core/parsers/ParserUtils.test.ts`, `tests/core/parsers/HeaderParser.test.ts`, `tests/core/parsers/LegacyParser.test.ts`, `tests/core/parsers/SessionParser.test.ts`):**
   - **Single Responsibility Unit Test Suites:** Created isolated, dedicated test suites mirroring `src/core/parsers/` into `tests/core/parsers/` for each strategy class (`SessionParser`, `LegacyParser`, `HeaderParser`) and pure helper suite (`ParserUtils`).
@@ -402,7 +403,7 @@
   - Implemented Light/Dark theme matrix CSS custom properties in `workbench-ui/src/index.css` using Tailwind v4 `@theme`.
   - Created `workbench-ui/src/hooks/usePersistentState.ts` for safe localStorage state sync.
 - **Vite to SEA Bridge (`workbench-ui/vite.config.ts` & `workbench-ui/src/index.css`):**
-  - Configured `workbench-ui/vite.config.ts` with custom `emitBase64Assets` plugin to compile and encode static UI dist assets into `src/cli/webAssets.ts`.
+  - Configured `workbench-ui/vite.config.ts` with custom `emitBase64Assets` plugin to compile and encode static UI dist assets into `src/cli/webAssets.ts` _(retired in favor of `scripts/build-web-assets.ts` → `src/cli/web-assets.ts`)_.
   - Updated `workbench-ui/src/index.css` with Tailwind v4 engine configuration and dark-mode workspace palette.
 - **Build-Time Version Injection (`scripts/build-cli.ts` & `src/cli/index.ts`):**
   - Configured `esbuild` `define` in `scripts/build-cli.ts` to inject `__KEL_VERSION__` directly from `package.json` into the AST.
