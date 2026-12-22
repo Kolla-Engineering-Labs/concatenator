@@ -51,7 +51,7 @@ The production design prioritizes dependency-minimalism, optimal performance, an
 - **Test Runners**: Vitest (`^4.1.4`) for core engine coverage; Playwright (`^1.59.1`) for visual E2E verification.
 - **CI/CD Quality Gate**: `.github/workflows/ci.yml` executes build, type-checking, linting, formatting, and unit test coverage on PRs and pushes.
 - **Dedicated E2E Pipeline**: `.github/workflows/e2e.yml` runs Playwright end-to-end browser tests on `ubuntu-latest` (Node.js 22 LTS) on PRs and pushes to `main`, archiving `playwright-report/` artifacts on every run.
-- **SEA CI/CD Release Pipeline**: Multi-Job Matrix workflow (`.github/workflows/release-sea-binaries.yml`) triggering strictly on `v*` tags. Executes Job 1 (`build` matrix across `ubuntu-latest`, `macos-latest`, `windows-latest`) and Job 2 (`publish` dependent aggregation on `ubuntu-latest`) with `SHA256SUMS` manifest generation, GPG detached signing (`SHA256SUMS.asc`), and GitHub Release uploads via `gh release`.
+- **SEA CI/CD Release Pipeline**: Unified multi-job matrix workflow (`.github/workflows/release.yml`) triggering strictly on `v*` tags. Executes Job 1 (`build` matrix across `ubuntu-latest`, `windows-latest`, `macos-latest`) with `SOURCE_DATE_EPOCH`, two-pass deterministic hash verification, and `actions/attest-build-provenance@v2`, followed by Job 2 (`release` on `ubuntu-latest`) generating `SHA256SUMS`, a GPG clearsigned `SHA256SUMS.asc` (signed by an isolated Ed25519 `[S]` subkey), `public.key`, and publishing via `softprops/action-gh-release@v2`.
 
 ---
 
@@ -77,7 +77,7 @@ The entire application adheres to a strict Core-First / Thin-Consumer software p
 4. **VFS Path Reconciliation**: Files are mapped to a flat key-value state (`Record<string, string>`). If overlapping folders are dropped at different depths (e.g. dropping `foo/` and then `foo/bar/` separately), the VFS automatically prunes the roots and merges children under a unified common ancestor to avoid redundant indexing.
 5. **Dynamic Token Telemetry**: Upon file entry, `TokenService` applies a fast heuristic estimate (`Characters / 4`) for immediate UI feedback, while precise BPE tokenization is offloaded to the local Node 22 API backend to prevent main-thread blockages during massive crawls.
 6. **Masking & Neutralization**: Prior to file-joining, raw content streams pass through `SecretScanner`. Private keys, tokens, and credentials matching high-entropy regex standards are masked. Code block formatting elements (such as triples of backticks) are neutralized.
-7. **Bundle Generation**: Outputs the manifest-wrapped text. It places an unforgeable, cryptographically signed SHA-256 metadata manifest (`SHA256SUMS.asc`) at the bundle header and lists each file wrapped in standard delimiters (`--- FILE: path/to/file ---`).
+7. **Bundle Generation**: Outputs the manifest-wrapped text. It prepends the KEL Pre-Matter header (`<<<<< KEL_MANIFEST_START >>>>>` … `<<<<< KEL_MANIFEST_END >>>>>`) containing a pipe-delimited SHA-256 metadata manifest for O(1) stream interception and Two-Key Verification, followed by each file wrapped in standard delimiters (`--- FILE: path/to/file ---`). _(Cryptographic release signing is separate and applies to distributed binaries via the GPG-clearsigned `SHA256SUMS.asc` manifest.)_
 
 ### Reverse Reconstruction Pipeline (De-concatenate Mode)
 

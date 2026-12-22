@@ -114,7 +114,7 @@ export const SecurityStatus: React.FC = () => {
             <div className="space-y-2">
               <div className="bg-slate-950 p-3 rounded-lg overflow-x-auto">
                 <pre className="text-[9px] text-emerald-400 font-mono leading-relaxed">
-                  {`# 1. Verify GPG Signature\ngpg --verify SHA256SUMS.asc\n\n# 2. Check Binary Hash\nshasum -a 256 /path/to/concatenator\n\n# 3. Match against manifest\ngrep "$(shasum -a 256 /path/to/concatenator)" SHA256SUMS`}
+                  {`# 1. Verify GPG Signature\ngpg --verify SHA256SUMS.asc\n\n# 2. Check Binary Hash\nshasum -a 256 /path/to/concatenator\n\n# 3. Match hash against verified manifest\ngrep "$(shasum -a 256 /path/to/concatenator | awk '{print $1}')" SHA256SUMS.asc`}
                 </pre>
               </div>
               <p className="text-[9px] text-slate-500 dark:text-slate-400 leading-normal">
