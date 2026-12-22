@@ -7,12 +7,17 @@
 [![codecov](https://codecov.io/gh/Kolla-Engineering-Labs/concatenator/graph/badge.svg?token=ubXyDShjEa)](https://codecov.io/gh/Kolla-Engineering-Labs/concatenator)
 [![Bundle Analysis](https://img.shields.io/badge/Bundle%20Analysis-View%20Report-blue)](https://app.codecov.io/gh/Kolla-Engineering-Labs/concatenator/bundles)
 
-A professional, minimalist tool designed to streamline the process of merging multiple source files into a single, well-formatted text document and extracting them back. Concatenator is specifically optimized for developers who need to provide large amounts of context to Large Language Models (LLMs) or manage multi-file codebases in a single view.
+A local-first, bidirectional context-packaging utility designed to merge source files into LLM-ready bundles—and safely reconstruct edited files back to disk or a ZIP archive with hash verification and VFS sandboxing.
+
+- **Browser Workbench (Zero Install):** [concatenator.kolla-engineering-labs.dev](https://concatenator.kolla-engineering-labs.dev)
+- **Quickstart:** [QUICKSTART.md](./QUICKSTART.md) · **Roadmap:** [ROADMAP.md](./ROADMAP.md) · **Security:** [SECURITY.md](./SECURITY.md) · **Changelog:** [CHANGELOG.md](./CHANGELOG.md)
 
 ## Table of Contents
 
 - [Why Concatenator?](#why-concatenator)
+- [Open-Core & Licensing](#open-core--licensing)
 - [Key Features](#key-features)
+- [Hardware Support](#hardware-support)
 - [Tech Stack](#tech-stack)
 - [Development](#development)
 - [Installation & Setup](#installation--setup)
@@ -22,7 +27,25 @@ A professional, minimalist tool designed to streamline the process of merging mu
 
 ### 💡 Why Concatenator?
 
-Developers often struggle to provide full codebase context to LLMs due to file-count limits or token fragmentation. Concatenator streamlines this by bundling your project into a single, parseable file—optimizing context retention while providing a "safety net" to restore your files instantly.
+One-way context packers solve the first half of working with web-based LLMs: bundling dozens of source files into a single prompt. The friction shows up on the return trip—manual copy-paste drift, broken Markdown delimiters, unchecked write targets, and cloud upload concerns.
+
+Concatenator treats bundling and unbundling as a **single reversible protocol**:
+
+- **Zero-Cloud by Design:** Packaging, validation, and extraction run locally via the Node 22+ CLI, standalone SEA binaries, or the client-side Browser Workbench. _(Note: Zero-cloud applies to the tooling layer—once you intentionally paste or attach a bundle into ChatGPT, Claude, Gemini, or another LLM provider, your data is governed by that provider's privacy terms.)_
+- **Bidirectional Round-Trips:** Pack context out with Pre-Matter headers and marker neutralization, then validate and extract edits back into a sandboxed directory or `.zip` archive.
+- **Safety Net Included:** Always extract to a staging folder (e.g., `-o ./restored`) and inspect `diff -ru` or `git diff` before overwriting live code.
+
+### ⚖️ Open-Core & Licensing
+
+Kolla Engineering Labs builds Concatenator on a straightforward open-core model with no cloud lock-in:
+
+| Version                     | Scope                                                                                                                                                | Licensing                                                                                                             |
+| :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **`v0.9.9` → `v1.x`**       | Core CLI (`concat`, `extract`, `validate`, `verify`, `ui`, `start`), Pre-Matter round-tripping, VFS sandboxing, SEA binaries, Browser Mode Workbench | **Free & open-source forever**                                                                                        |
+| **`v2.0.0` (Optional Pro)** | Tree-sitter AST pruning, Git-tracked team presets, deterministic patching                                                                            | **Offline Ed25519 license keys** — annual Small Team Packs (with **Perpetual Fallback**) + non-renewing Sprint Passes |
+| **`v3.0.0` (Deferred)**     | Enterprise compliance (SOC 2, DLP, TPM)                                                                                                              | **Explicitly deferred** — demand-driven / funded NRE only                                                             |
+
+See [ROADMAP.md](./ROADMAP.md) for the full progression, including `v1.1.0` headless Unix pipeline mode (`--stdout`) and local `stdio` MCP support (`concatenator mcp`).
 
 ## Key Features
 
@@ -52,7 +75,7 @@ graph LR
 ```
 
 - **Multiple Output Formats**:
-  - **Text (default)**: Save concatenated files as a plain `.txt` file.
+  - **Text (default)**: Save concatenated files as a plain `.txt` file. _(Required for current de-concatenation round-trips.)_
   - **Markdown**: Export concatenated files as a formatted `.md` document.
   - **XML**: Export concatenated files as a structured `.xml` bundle.
 - **Smart Ignore System**:
@@ -122,7 +145,7 @@ graph LR
     - **Reserved Name Safety**: Automatically skips reserved Windows system names (`NUL`, `CON`, etc.) to prevent browser-level crashes.
 - **Hybrid SEA Architecture**: Run Concatenator as a high-performance, single standalone executable (SEA) that embeds the full Web UI. Perfect for air-gapped environments or simplified distribution.
 - **Security Hardening**:
-  - **Verification**: Built-in `verify` command to check binary integrity against GPG-signed manifests.
+  - **Verification**: Built-in `verify` command to check binary integrity against Ed25519-clearsigned `SHA256SUMS.asc` manifests.
   - **Security Center**: In-app transparency showing build hashes and architect fingerprints.
   - **Zero-Trust Token Auth**: Local Workbench server is protected by a unique API token (`CONCATENATOR_API_TOKEN`) to prevent CSRF and unauthorized LAN access.
   - **Code Signing**: OS-level signing rolls out in stages—`v0.9.9`–`v1.0.0` ship unsigned Windows binaries and ad-hoc signed macOS binaries verified via Ed25519-clearsigned `SHA256SUMS.asc` (with SignPath.io planned for Windows in `v1.x`, and commercial Windows Authenticode plus Apple Developer ID notarization targeted for `v2.0.0`). See [SECURITY.md](./SECURITY.md) for the full signing roadmap and [macOS Security](./docs/MACOS_SECURITY.md) for handling Gatekeeper prompts.
@@ -260,7 +283,7 @@ CONCATENATOR_API_TOKEN=your_secret_token_here
 
 ### Web Interface
 
-The web UI provides a visual way to concatenate and de-concatenate files with drag-and-drop support.
+The web UI provides a visual way to concatenate and de-concatenate files with drag-and-drop support. Try it with zero installation at [concatenator.kolla-engineering-labs.dev](https://concatenator.kolla-engineering-labs.dev).
 
 #### Concatenating Files
 
@@ -290,7 +313,7 @@ By default, **hidden files are included** in imports. The File System Access API
 - Literal match: `.myconfig` (excludes `.myconfig` file or directory)
 - Regex pattern: `/^\.custom-.*/` (excludes all files starting with `.custom-`)
 
-### De-concatenating Files
+### De-concatenating Files (TXT Only)
 
 1. Switch the mode to **De-concatenate**.
 2. Drop a `.txt` file previously generated by this tool into the upload zone.
@@ -431,11 +454,11 @@ Options:
 **`extract <file>`** - Reconstruct a project from a concatenated file
 
 ```bash
-# Extract to directory (default)
-concatenator extract -o ./restored bundle.txt
+# Extract to a clean staging directory first (recommended)
+concatenator extract -o ./restored edited-bundle.txt
 
 # Extract as ZIP archive
-concatenator extract --zip -o restored.zip bundle.txt
+concatenator extract --zip -o restored.zip edited-bundle.txt
 
 # Validate without extracting (dry-run)
 concatenator extract --dry-run bundle.txt
@@ -519,14 +542,15 @@ concatenator concat -o context.txt ./src
 # Concatenate with exclusions
 concatenator concat -o output.txt -e node_modules,dist ./project
 
-# Extract and restore files
-concatenator extract -o ./restored bundle.txt
+# Validate before extracting
+concatenator validate --verbose edited-bundle.txt
+
+# Extract into a staging directory and review changes
+concatenator extract -o ./restored edited-bundle.txt
+diff -ru ./src ./restored
 
 # Extract as ZIP archive
-concatenator extract --zip -o backup.zip bundle.txt
-
-# Validate file integrity
-concatenator validate bundle.txt
+concatenator extract --zip -o backup.zip edited-bundle.txt
 ```
 
 ## Contribution
