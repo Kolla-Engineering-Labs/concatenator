@@ -45,7 +45,7 @@ describe('sign-utils', () => {
   })
 
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     // Reset env vars
     delete process.env.APPLE_ID
     delete process.env.APPLE_ID_PASSWORD
@@ -67,16 +67,25 @@ describe('sign-utils', () => {
     })
 
     it('should return true if tools exist for darwin', () => {
+      mockExistsSync.mockReturnValue(true)
       mockExecFileSync.mockReturnValue(Buffer.from('version'))
       expect(signUtils.checkTools('darwin')).toBe(true)
+      expect(mockExistsSync).toHaveBeenCalledWith('/usr/bin/codesign')
       expect(mockExecFileSync).toHaveBeenCalledWith(
-        'codesign',
+        '/usr/bin/xcrun',
         ['--version'],
         expect.anything()
       )
     })
 
+    it('should return false for darwin if codesign binary is absent', () => {
+      mockExistsSync.mockReturnValue(false)
+      expect(signUtils.checkTools('darwin')).toBe(false)
+      expect(mockExecFileSync).not.toHaveBeenCalled()
+    })
+
     it('should return false if tools are missing', () => {
+      mockExistsSync.mockReturnValue(true)
       mockExecFileSync.mockImplementation(() => {
         throw new Error('command not found')
       })
@@ -111,24 +120,46 @@ describe('sign-utils', () => {
     })
   })
 
+  describe('removeSignature', () => {
+    it('should invoke codesign --remove-signature', () => {
+      mockExecFileSync.mockReturnValue(Buffer.from('ok'))
+      signUtils.removeSignature('test-bin')
+      expect(mockExecFileSync).toHaveBeenCalledWith(
+        '/usr/bin/codesign',
+        ['--remove-signature', 'test-bin'],
+        expect.anything()
+      )
+    })
+
+    it('should propagate errors if removing the signature fails', () => {
+      mockExecFileSync.mockImplementation(() => {
+        throw new Error('remove failed')
+      })
+      expect(() => signUtils.removeSignature('test-bin')).toThrow(
+        /remove failed/
+      )
+    })
+  })
+
   describe('applyAdHocSignature', () => {
-    it('should apply ad-hoc signature using codesign -s -', () => {
+    it('should apply ad-hoc signature using codesign --force -s -', () => {
       mockExecFileSync.mockReturnValue(Buffer.from('ok'))
       const result = signUtils.applyAdHocSignature('test-bin')
       expect(mockExecFileSync).toHaveBeenCalledWith(
-        'codesign',
-        ['-s', '-', 'test-bin'],
+        '/usr/bin/codesign',
+        ['--force', '-s', '-', 'test-bin'],
         expect.anything()
       )
       expect(result).toBe(true)
     })
 
-    it('should return false if ad-hoc signature fails', () => {
+    it('should throw if ad-hoc signature fails', () => {
       mockExecFileSync.mockImplementation(() => {
         throw new Error('failed')
       })
-      const result = signUtils.applyAdHocSignature('test-bin')
-      expect(result).toBe(false)
+      expect(() => signUtils.applyAdHocSignature('test-bin')).toThrow(
+        /Ad-hoc signing failed/
+      )
     })
   })
 
@@ -193,12 +224,13 @@ describe('sign-utils', () => {
         process.env.APPLE_TEAM_ID = 'team'
         process.env.MACOS_CERT_NAME = 'cert'
 
+        mockExistsSync.mockReturnValue(true)
         mockExecFileSync.mockReturnValue(Buffer.from('ok'))
 
         const result = signUtils.signBinary('test-bin', 'darwin')
 
         expect(mockExecFileSync).toHaveBeenCalledWith(
-          'codesign',
+          '/usr/bin/codesign',
           [
             '--force',
             '--options',
@@ -213,7 +245,7 @@ describe('sign-utils', () => {
           expect.anything()
         )
         expect(mockExecFileSync).toHaveBeenCalledWith(
-          'xcrun',
+          '/usr/bin/xcrun',
           [
             'notarytool',
             'submit',
@@ -229,7 +261,7 @@ describe('sign-utils', () => {
           expect.anything()
         )
         expect(mockExecFileSync).toHaveBeenCalledWith(
-          'xcrun',
+          '/usr/bin/xcrun',
           ['stapler', 'staple', 'test-bin'],
           expect.anything()
         )
@@ -239,11 +271,20 @@ describe('sign-utils', () => {
       it('should fall back to ad-hoc signing on darwin if credentials missing', () => {
         const result = signUtils.signBinary('test-bin', 'darwin')
         expect(mockExecFileSync).toHaveBeenCalledWith(
-          'codesign',
-          ['-s', '-', 'test-bin'],
+          '/usr/bin/codesign',
+          ['--force', '-s', '-', 'test-bin'],
           expect.anything()
         )
         expect(result).toBe(true)
+      })
+
+      it('should throw on darwin when ad-hoc fallback signing fails', () => {
+        mockExecFileSync.mockImplementationOnce(() => {
+          throw new Error('codesign boom')
+        })
+        expect(() => signUtils.signBinary('test-bin', 'darwin')).toThrow(
+          /Ad-hoc signing failed/
+        )
       })
     })
 
@@ -271,7 +312,7 @@ describe('sign-utils', () => {
 
       signUtils.verifyBinary('test-bin', 'darwin')
       expect(mockExecFileSync).toHaveBeenCalledWith(
-        'spctl',
+        '/usr/sbin/spctl',
         ['--assess', '--verbose', '--type', 'execute', 'test-bin'],
         expect.anything()
       )
@@ -280,7 +321,7 @@ describe('sign-utils', () => {
     it('should verify signature on darwin when signing is disabled (ad-hoc build)', () => {
       signUtils.verifyBinary('test-bin', 'darwin')
       expect(mockExecFileSync).toHaveBeenCalledWith(
-        'codesign',
+        '/usr/bin/codesign',
         ['--verify', '--verbose', 'test-bin'],
         expect.anything()
       )

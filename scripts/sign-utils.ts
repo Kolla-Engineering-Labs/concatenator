@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
+const CODESIGN_BIN = '/usr/bin/codesign'
+const XCRUN_BIN = '/usr/bin/xcrun'
+const SPCTL_BIN = '/usr/sbin/spctl'
 
 /**
  * Checks if the required signing tools are available in the PATH.
@@ -17,8 +20,8 @@ export function checkTools(platform) {
       execFileSync('signtool', ['/?'], { stdio: 'ignore' })
       return true
     } else if (platform === 'darwin') {
-      execFileSync('codesign', ['--version'], { stdio: 'ignore' })
-      execFileSync('xcrun', ['--version'], { stdio: 'ignore' })
+      if (!existsSync(CODESIGN_BIN)) return false
+      execFileSync(XCRUN_BIN, ['--version'], { stdio: 'ignore' })
       return true
     }
   } catch {
@@ -49,18 +52,30 @@ export function isSigningEnabled(platform) {
 }
 
 /**
+ * Removes an existing macOS code signature prior to SEA blob injection.
+ * @param {string} filePath - Path to the copied Node binary.
+ */
+export function removeSignature(filePath) {
+  console.log(`🧹 Removing existing macOS signature: ${filePath}...`)
+  execFileSync(CODESIGN_BIN, ['--remove-signature', filePath], {
+    stdio: 'inherit',
+  })
+}
+
+/**
  * Applies an ad-hoc signature to a macOS binary.
  * @param {string} filePath - Path to the binary.
  */
 export function applyAdHocSignature(filePath) {
   console.log(`🖋️  Applying ad-hoc signature: ${filePath}...`)
   try {
-    execFileSync('codesign', ['-s', '-', filePath], { stdio: 'inherit' })
+    execFileSync(CODESIGN_BIN, ['--force', '-s', '-', filePath], {
+      stdio: 'inherit',
+    })
     console.log('✅ Ad-hoc signature applied.')
     return true
   } catch (error) {
-    console.error(`❌ Ad-hoc signing failed: ${error.message}`)
-    return false
+    throw new Error(`❌ Ad-hoc signing failed: ${error.message}`)
   }
 }
 
@@ -85,13 +100,9 @@ export function signBinary(filePath, platform) {
   }
 
   if (!checkTools(platform)) {
-    console.error(`[SEC-WARN] Signing tool missing for platform ${platform}.`)
-    if (isSigningEnabled(platform)) {
-      throw new Error(
-        `❌ Signing tools missing in PATH but signing is enabled via environment variables.`
-      )
-    }
-    return
+    throw new Error(
+      `❌ Signing tools missing in PATH for platform ${platform} but signing is enabled via environment variables.`
+    )
   }
 
   if (platform === 'win32') {
@@ -140,7 +151,7 @@ export function signBinary(filePath, platform) {
 
     // 1. Sign with Hardened Runtime
     execFileSync(
-      'codesign',
+      CODESIGN_BIN,
       [
         '--force',
         '--options',
@@ -163,7 +174,7 @@ export function signBinary(filePath, platform) {
 
     // Using notarytool (recommended)
     execFileSync(
-      'xcrun',
+      XCRUN_BIN,
       [
         'notarytool',
         'submit',
@@ -181,7 +192,9 @@ export function signBinary(filePath, platform) {
 
     // 3. Staple
     console.log('📎 Stapling notarization ticket...')
-    execFileSync('xcrun', ['stapler', 'staple', filePath], { stdio: 'inherit' })
+    execFileSync(XCRUN_BIN, ['stapler', 'staple', filePath], {
+      stdio: 'inherit',
+    })
   }
 
   return true
@@ -203,14 +216,14 @@ export function verifyBinary(filePath, platform) {
     } else if (platform === 'darwin') {
       if (isSigningEnabled(platform)) {
         execFileSync(
-          'spctl',
+          SPCTL_BIN,
           ['--assess', '--verbose', '--type', 'execute', filePath],
           {
             stdio: 'inherit',
           }
         )
       } else {
-        execFileSync('codesign', ['--verify', '--verbose', filePath], {
+        execFileSync(CODESIGN_BIN, ['--verify', '--verbose', filePath], {
           stdio: 'inherit',
         })
         console.log(
