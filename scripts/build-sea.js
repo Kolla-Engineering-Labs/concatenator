@@ -18,7 +18,12 @@ import {
 import { join, dirname, relative } from 'path'
 import { fileURLToPath } from 'url'
 import { buildSync } from 'esbuild'
-import { signBinary, verifyBinary, isSigningEnabled } from './sign-utils.ts'
+import {
+  signBinary,
+  verifyBinary,
+  removeSignature,
+  isSigningEnabled,
+} from './sign-utils.ts'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -255,6 +260,10 @@ const exePath = join(distDir, exeName)
 
 try {
   copyFileSync(nodePath, exePath)
+
+  if (platform === 'darwin') {
+    removeSignature(exePath)
+  }
 
   // PATCH: Cross-platform, shell-less execution bypassing npx and cmd.exe
   // We resolve the postject CLI entry point directly to satisfy CodeQL SAST

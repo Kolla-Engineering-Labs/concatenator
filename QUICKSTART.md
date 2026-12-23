@@ -1,34 +1,40 @@
 # 📥 Quickstart Guide
 
-Get up and running with Concatenator in **3 minutes**.
+Get up and running with Concatenator in **under 3 minutes**.
 
 ## 🛠️ Prerequisites
 
-- [Node.js](https://nodejs.org) (v22 or later)
+- [Node.js](https://nodejs.org) (v22 or later) — _not required for the Browser Workbench or standalone binary_
 - A modern browser (**Chrome/Edge recommended** for full File System Access API support)
 
 > [!NOTE]
 > **Chromium Required**: For the best experience with the **File System Access API**, use a Chromium-based browser (Chrome, Edge, Brave). Firefox and Safari users will use a standard file picker fallback. 🌐
 
-## Install & Run (2 minutes)
+## 🚀 Choose Your Setup
+
+### Option A: Browser Workbench (Zero Install — Fastest)
+
+Open the hosted client-side [Browser Workbench](https://concatenator.kolla-engineering-labs.dev) in any modern browser. File reading, bundling, validation, and extraction run locally inside your tab with **no backend source uploads**.
+
+### Option B: CLI via `npx` or Global npm (Recommended for Automation)
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/Kolla-Engineering-Labs/concatenator.git
-cd concatenator
+# Run directly with npx
+npx @kolla-labs/concatenator --help
 
-# 2. Install dependencies
-npm install
+# Or install globally
+npm install -g @kolla-labs/concatenator
 
-# 3. Start the development server
-npm run dev
+# (Contributors) Link from a local clone
+npm link
+
+# Verify installation
+concatenator --help
 ```
 
-The app will open at `http://localhost:5173`.
+### Option C: Standalone Binary (No Node.js Required)
 
-## 📦 Option C: Standalone Binary (Fastest)
-
-Don't want to install Node.js? Download the pre-built binary for your platform from the [Releases](https://github.com/Kolla-Engineering-Labs/concatenator/releases) page.
+Download the pre-built SEA binary for your platform from the [Releases](https://github.com/Kolla-Engineering-Labs/concatenator/releases) page (or build locally with `npm run build:sea`).
 
 ```bash
 # Windows
@@ -47,14 +53,30 @@ Don't want to install Node.js? Download the pre-built binary for your platform f
 > [!IMPORTANT]
 > **macOS Security**: If you are using an ad-hoc signed binary, you may see a "Developer Cannot be Verified" warning. Use `./concatenator start` to automatically trigger security guidance, or see our [macOS Security Guide](./docs/MACOS_SECURITY.md). 🛡️
 
+### Option D: Local Source Setup (Contributors)
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/Kolla-Engineering-Labs/concatenator.git
+cd concatenator
+
+# 2. Install dependencies
+npm install
+
+# 3. Start the development server
+npm run dev
+```
+
+The app will open at `http://localhost:5173`.
+
 > [!TIP]
 > **Setup**: Copy `.env.example` to `.env` and add a `CONCATENATOR_API_TOKEN`. This token secures your local file operations. See [API Security](./CONTRIBUTING.md#api-security) for help generating the token. 🔑
 
-## 🚀 Quick Usage (1-Minute Guide)
+---
 
-Choose your preferred interface:
+## 🔄 Quick Round-Trip Workflow
 
-### Option A: Web Interface (Recommended for First-Time Users)
+### Web Interface
 
 #### 1. Concatenate Files
 
@@ -68,43 +90,26 @@ Choose your preferred interface:
   - **Select `.md`**: Markdown-formatted context bundle.
   - **Select `.xml`**: Structured XML context bundle for XML-aware LLM prompts.
 
----
+#### 2. Prompt Your LLM (Round-Trip Template)
 
-### 2. De-concatenate Files (TXT Only)
+Attach or paste your generated `.txt` bundle into your LLM chat and append instructions asking it to preserve the Pre-Matter headers and file delimiters:
+
+```text
+Review the attached Concatenator bundle and implement <your change>.
+Return ONLY the modified files (or full updated bundle) using the exact
+same Pre-Matter headers, delimiters, and marker escaping so the output
+can be extracted back with `concatenator extract`.
+```
+
+Save the LLM's output locally as `edited-bundle.txt`.
+
+#### 3. De-concatenate Files (TXT Only)
 
 - **Switch Mode**: Toggle the application to **"De-concatenate"** mode.
 - **Upload**: Drop a previously generated **Concatenator .txt file**.
 - **Recover**: Neutralized delimiters/backticks are automatically un-neutralized and the reconstructed ZIP archive is generated for download.
 
----
-
-### Option B: CLI (For Automation & Scripting)
-
-Perfect for CI/CD pipelines, batch processing, or terminal-centric workflows.
-
-#### Setup
-
-```bash
-# Run directly with npx
-npx @kolla-labs/concatenator --help
-
-# Or install globally
-npm install -g @kolla-labs/concatenator
-
-# (Contributors) Link from a local clone
-npm link
-
-# Verify installation
-concatenator --help
-```
-
-You can also compile a standalone executable that doesn't require Node.js:
-
-```bash
-npm run build:sea
-```
-
-# Quick CLI Examples
+### Quick CLI Examples
 
 ```bash
 # Concatenate with token budget (warns if > 100k tokens)
@@ -119,14 +124,17 @@ concatenator validate ./src --tokens
 # Multi-path concatenation (automatically prunes redundant sub-paths)
 concatenator concat -o bundle.txt ./src ./lib ./src/components
 
-# Extract and restore files
-concatenator extract -o ./restored bundle.txt
+# Validate file integrity before extracting
+concatenator validate --verbose edited-bundle.txt
 
-# Extract as ZIP archive
-concatenator extract --zip -o backup.zip bundle.txt
+# Extract into a clean staging directory first (safer than overwriting live files)
+concatenator extract -o ./restored edited-bundle.txt
 
-# Validate file integrity
-concatenator validate bundle.txt
+# Review changes before applying them (watch for "// ... rest of code unchanged" truncations)
+diff -ru ./src ./restored
+
+# Or extract as a ZIP archive
+concatenator extract --zip -o restored.zip edited-bundle.txt
 ```
 
 > [!TIP]
@@ -134,9 +142,9 @@ concatenator validate bundle.txt
 
 ## Next Steps
 
-- **Read the full [README](./README.md)** for advanced features (multi-format export, ignore patterns, reason badges)
+- **Read the full [README](./README.md)** for advanced features (multi-format export, ignore patterns, reason badges, open-core licensing)
 - **Set up your [development environment](./CONTRIBUTING.md)** to contribute — E2E tests must use `FileUploadHelper.setFilesOnInput`; never use synthetic `DataTransfer` or `readEntries()` mocks (WebKit sandbox incompatible)
-- **Review [security practices](./SECURITY.md)** for environment variable handling
+- **Review [security practices](./SECURITY.md)** for environment variable handling, binary verification, and the staged code-signing roadmap
 - **Check the [CHANGELOG](./CHANGELOG.md)** for recent updates and release notes
 
 ---
