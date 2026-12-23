@@ -32,7 +32,7 @@ Community and local development macOS builds also use **ad-hoc signing**.
 
 ## Verifying & Running on macOS
 
-Because `v0.9.9`–`v1.x` macOS binaries are not notarized, macOS typically attaches the `com.apple.quarantine` extended attribute on download and displays a Gatekeeper warning. Verify cryptographic integrity **before** clearing the quarantine flag.
+Because `v0.9.9`–`v1.x` macOS binaries are not notarized, macOS typically attaches the `com.apple.quarantine` extended attribute on browser downloads and displays a Gatekeeper warning. Verify cryptographic integrity **before** clearing the quarantine flag.
 
 ### 1. Verify Binary Integrity
 
@@ -41,7 +41,7 @@ Prefer independent verification tools rather than relying solely on the download
 ```bash
 # Option A (Recommended independent check): GPG + SHA-256
 # 1. Fetch the sovereign public key and confirm the fingerprint matches above
-curl -fsSL [https://kolla-engineering-labs.dev/.well-known/gpg-key.asc](https://kolla-engineering-labs.dev/.well-known/gpg-key.asc) -o gpg-key.asc
+curl -fsSL https://kolla-engineering-labs.dev/.well-known/gpg-key.asc -o gpg-key.asc
 gpg --show-keys --with-subkey-fingerprints gpg-key.asc
 gpg --import gpg-key.asc
 
@@ -62,7 +62,7 @@ gh attestation verify ./concatenator-macos-arm64 -o Kolla-Engineering-Labs
 codesign -v ./concatenator-macos-arm64
 ```
 
-_(Note: `shasum -a 256 -c` may print warnings for the surrounding PGP header and signature lines—confirm your target executable line reports `OK`. For convenience after initial verification, `./concatenator-macos-arm64 verify self` also checks the running binary against `SHA256SUMS.asc`.)_
+_(Note: `shasum -a 256 -c --ignore-missing` may print warnings for the surrounding PGP header and signature lines—confirm your target executable line reports `OK`. For convenience after initial verification, `./concatenator-macos-arm64 verify self` also checks the running binary against `SHA256SUMS.asc`.)_
 
 A matching hash and valid PGP signature confirm the artifact matches the signed release manifest. If `gpg --verify` fails or the SHA-256 hash does not match, **do not run the binary** and do not remove `com.apple.quarantine`. Re-download from [GitHub Releases](https://github.com/Kolla-Engineering-Labs/concatenator/releases) and report suspected tampering via [GitHub Private Vulnerability Reporting](https://github.com/Kolla-Engineering-Labs/concatenator/security/advisories/new).
 
