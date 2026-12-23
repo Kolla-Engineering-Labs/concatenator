@@ -5,14 +5,20 @@
  */
 
 import { Command } from 'commander'
-import { readFileSync, writeFileSync, statSync, existsSync } from 'node:fs'
+import {
+  readFileSync,
+  writeFileSync,
+  statSync,
+  lstatSync,
+  existsSync,
+} from 'node:fs'
 import path, { join, resolve, dirname, relative, basename } from 'node:path'
 import {
   concatenate,
   deconcatenate,
   validateConcatenation,
 } from '../core/engine.js'
-import { prunePaths } from '../core/reconciler.js'
+import { prunePaths, findMinimumCommonRoot } from '../core/reconciler.js'
 import { isDirectoryTainted } from '../core/utils/fs-utils.js'
 import { createZipFromVirtualFiles } from '../drivers/zip-driver.js'
 import { logger } from '../lib/logger.js'
@@ -276,8 +282,8 @@ program
 // Concat command (default action)
 program
   .command('concat')
-  .argument('<paths...>', 'Directory paths to concatenate')
-  .description('Bundle directories into a single LLM-ready file')
+  .argument('<paths...>', 'File or directory paths to concatenate')
+  .description('Bundle files and directories into a single LLM-ready file')
   .option('-o, --output <file>', 'Specify output filename (default: stdout)')
   .option(
     '-e, --exclude <patterns>',
@@ -368,18 +374,51 @@ program
         const allFiles: FileWithMetadata[] = []
         let totalTokens = 0
 
+        const validTargets: Array<{ inputPath: string; isDir: boolean }> = []
         for (const inputPath of remaining) {
-          if (!existsSync(inputPath)) {
+          let lstats: ReturnType<typeof lstatSync>
+          try {
+            lstats = lstatSync(inputPath)
+          } catch {
             logger.warn(`Warning: Path ${inputPath} does not exist. Skipping.`)
             continue
           }
 
-          const stats = statSync(inputPath)
-          const baseDir = stats.isDirectory()
-            ? remaining.length === 1
-              ? inputPath
-              : dirname(inputPath)
-            : dirname(inputPath)
+          let isDir = lstats.isDirectory()
+          if (lstats.isSymbolicLink() && options.followSymlinks) {
+            try {
+              isDir = statSync(inputPath).isDirectory()
+            } catch {
+              logger.warn(
+                `Warning: Path ${inputPath} does not exist. Skipping.`
+              )
+              continue
+            }
+          }
+
+          validTargets.push({ inputPath, isDir })
+        }
+
+        // Shared root preserves relative directory prefixes across multi-target runs
+        // (e.g. reference/security.mdx vs architecture/vfs-sandboxing.mdx) and avoids
+        // VFS basename collisions when passing a/index.ts and b/index.ts.
+        let sharedRoot = ''
+        if (validTargets.length > 1) {
+          const normalized = validTargets.map((t) =>
+            t.inputPath.replace(/\\/g, '/')
+          )
+          const rawCommon = findMinimumCommonRoot(normalized)
+          if (rawCommon) {
+            sharedRoot = resolve(
+              /^[a-zA-Z]:$/.test(rawCommon) ? `${rawCommon}/` : rawCommon
+            )
+          } else if (normalized.every((p) => p.startsWith('/'))) {
+            sharedRoot = '/'
+          }
+        }
+
+        for (const { inputPath, isDir } of validTargets) {
+          const baseDir = sharedRoot || (isDir ? inputPath : dirname(inputPath))
 
           const crawler = new UnifiedCrawler({
             rootPath: baseDir,
@@ -399,6 +438,10 @@ program
                   `[-] skipped ${entry.path} (${entry.reason})\n`
                 )
               }
+              continue
+            }
+
+            if (entry.kind !== 'file') {
               continue
             }
 

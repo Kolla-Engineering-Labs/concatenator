@@ -10,6 +10,7 @@ import * as os from 'node:os'
 import { UnifiedCrawler } from '../../src/core/Crawler'
 import { IgnoreEngine } from '../../src/core/ignore/IgnoreEngine'
 import { SecurityViolation } from '../../src/core/errors'
+import { MAX_FILE_SIZE } from '../../src/core/constants'
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
@@ -34,6 +35,12 @@ describe('UnifiedCrawler', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
+    vi.mocked(fs.readdirSync).mockRestore()
+    vi.mocked(fs.lstatSync).mockRestore()
+    vi.mocked(fs.statSync).mockRestore()
+    vi.mocked(fs.realpathSync).mockRestore()
+    vi.mocked(fs.writeFileSync).mockRestore()
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
@@ -385,5 +392,223 @@ describe('UnifiedCrawler', () => {
 
     const otherFile = results.find((e) => e.path === 'a/b/c/d/other.txt')
     expect(otherFile?.status).toBe('ignored')
+  })
+
+  describe('explicit target paths and boundary hardening', () => {
+    it('should collect a single explicit file within root and invoke onEntry', () => {
+      const subDir = path.join(tempDir, 'docs', 'reference')
+      fs.mkdirSync(subDir, { recursive: true })
+      const filePath = path.join(subDir, 'faq.mdx')
+      fs.writeFileSync(filePath, '# FAQ')
+
+      const onEntry = vi.fn()
+      const crawler = new UnifiedCrawler({ rootPath: tempDir, ignoreEngine })
+      const results = crawler.collect(filePath, onEntry)
+
+      expect(results).toHaveLength(1)
+      expect(results[0]).toMatchObject({
+        name: 'faq.mdx',
+        path: 'docs/reference/faq.mdx',
+        fullPath: filePath,
+        kind: 'file',
+        status: 'included',
+        size: 5,
+      })
+      expect(onEntry).toHaveBeenCalledTimes(1)
+      expect(onEntry).toHaveBeenCalledWith(results[0])
+    })
+
+    it('should collect when rootPath itself is a file', () => {
+      const filePath = path.join(tempDir, 'solo.ts')
+      fs.writeFileSync(filePath, 'export {}')
+
+      const crawler = new UnifiedCrawler({ rootPath: filePath, ignoreEngine })
+      const results = crawler.collect()
+
+      expect(results).toHaveLength(1)
+      expect(results[0]).toMatchObject({
+        name: 'solo.ts',
+        path: 'solo.ts',
+        kind: 'file',
+        status: 'included',
+      })
+    })
+
+    it('should return empty array when rootPath itself is a non-file/non-directory', () => {
+      const filePath = path.join(tempDir, 'pipe-root')
+      fs.writeFileSync(filePath, '')
+      const nonRegular = {
+        isSymbolicLink: () => false,
+        isDirectory: () => false,
+        isFile: () => false,
+        size: 0,
+      } as fs.Stats
+
+      vi.mocked(fs.statSync)
+        .mockReturnValueOnce(nonRegular)
+        .mockReturnValueOnce(nonRegular)
+
+      const crawler = new UnifiedCrawler({ rootPath: filePath, ignoreEngine })
+      expect(crawler.collect()).toEqual([])
+    })
+
+    it('should walk an explicit subdirectory without emitting the subdirectory itself', () => {
+      const subDir = path.join(tempDir, 'nested')
+      fs.mkdirSync(subDir)
+      fs.writeFileSync(path.join(subDir, 'a.ts'), 'const a = 1')
+
+      const crawler = new UnifiedCrawler({ rootPath: tempDir, ignoreEngine })
+      const results = crawler.collect(subDir)
+
+      expect(results).toHaveLength(1)
+      expect(results[0].path).toBe('nested/a.ts')
+    })
+
+    it('should preserve distinct relative paths for duplicate basenames', () => {
+      fs.mkdirSync(path.join(tempDir, 'a'))
+      fs.mkdirSync(path.join(tempDir, 'b'))
+      const fileA = path.join(tempDir, 'a', 'index.ts')
+      const fileB = path.join(tempDir, 'b', 'index.ts')
+      fs.writeFileSync(fileA, 'a')
+      fs.writeFileSync(fileB, 'b')
+
+      const crawler = new UnifiedCrawler({ rootPath: tempDir, ignoreEngine })
+      const entries = [...crawler.collect(fileA), ...crawler.collect(fileB)]
+
+      expect(entries.map((e) => e.path)).toEqual(['a/index.ts', 'b/index.ts'])
+    })
+
+    it('should apply ignore, binary, and size guards to explicit files', () => {
+      const ignoredFile = path.join(tempDir, 'skip.tmp')
+      const binaryFile = path.join(tempDir, 'logo.png')
+      const hugeFile = path.join(tempDir, 'huge.txt')
+      fs.writeFileSync(ignoredFile, 'tmp')
+      fs.writeFileSync(binaryFile, 'png')
+      fs.writeFileSync(hugeFile, 'x')
+
+      const crawler = new UnifiedCrawler({
+        rootPath: tempDir,
+        ignoreEngine: new IgnoreEngine(['*.tmp']),
+      })
+
+      expect(crawler.collect(ignoredFile)[0].status).toBe('ignored')
+      expect(crawler.collect(binaryFile)[0]).toMatchObject({
+        status: 'rejected',
+        reason: 'Binary File Detected',
+      })
+
+      vi.mocked(fs.lstatSync).mockReturnValueOnce({
+        isSymbolicLink: () => false,
+        isDirectory: () => false,
+        isFile: () => true,
+        size: MAX_FILE_SIZE + 1,
+      } as fs.Stats)
+      expect(crawler.collect(hugeFile)[0].status).toBe('rejected')
+    })
+
+    it('should skip explicit symlink when followSymlinks is false and follow when true inside root', () => {
+      const target = path.join(tempDir, 'real.txt')
+      const link = path.join(tempDir, 'alias.txt')
+      fs.writeFileSync(target, 'hello')
+
+      const symlinkStats = {
+        isSymbolicLink: () => true,
+        isDirectory: () => false,
+        isFile: () => false,
+        size: 0,
+      } as fs.Stats
+
+      const strictCrawler = new UnifiedCrawler({
+        rootPath: tempDir,
+        ignoreEngine,
+        followSymlinks: false,
+      })
+      vi.mocked(fs.lstatSync).mockReturnValueOnce(symlinkStats)
+      expect(strictCrawler.collect(link)).toEqual([])
+
+      const permissiveCrawler = new UnifiedCrawler({
+        rootPath: tempDir,
+        ignoreEngine,
+        followSymlinks: true,
+      })
+      vi.mocked(fs.lstatSync).mockReturnValueOnce(symlinkStats)
+      vi.mocked(fs.realpathSync).mockImplementation((p: fs.PathLike) =>
+        p.toString() === link ? target : p.toString()
+      )
+      try {
+        const results = permissiveCrawler.collect(link)
+        expect(results).toHaveLength(1)
+        expect(results[0]).toMatchObject({
+          name: 'alias.txt',
+          path: 'alias.txt',
+          status: 'included',
+        })
+      } finally {
+        vi.mocked(fs.realpathSync).mockRestore()
+      }
+    })
+
+    it('should reject an explicit symlink pointing outside root when followSymlinks is true', () => {
+      const link = path.join(tempDir, 'escape.txt')
+      const outside = path.join(os.tmpdir(), 'outside-secret.txt')
+
+      const crawler = new UnifiedCrawler({
+        rootPath: tempDir,
+        ignoreEngine,
+        followSymlinks: true,
+      })
+      vi.mocked(fs.lstatSync).mockReturnValueOnce({
+        isSymbolicLink: () => true,
+        isDirectory: () => false,
+        isFile: () => false,
+        size: 0,
+      } as fs.Stats)
+      vi.mocked(fs.realpathSync).mockImplementation((p: fs.PathLike) =>
+        p.toString() === link ? outside : p.toString()
+      )
+      try {
+        expect(() => crawler.collect(link)).toThrow(SecurityViolation)
+      } finally {
+        vi.mocked(fs.realpathSync).mockRestore()
+      }
+    })
+
+    it('should reject sibling-prefix directories outside root and allow ..foo filenames', () => {
+      const siblingDir = `${tempDir}-secret`
+      fs.mkdirSync(siblingDir)
+      const siblingFile = path.join(siblingDir, 'leak.txt')
+      fs.writeFileSync(siblingFile, 'nope')
+
+      const dotDotFile = path.join(tempDir, '..foo')
+      fs.writeFileSync(dotDotFile, 'ok')
+
+      const crawler = new UnifiedCrawler({ rootPath: tempDir, ignoreEngine })
+      try {
+        expect(() => crawler.collect(siblingFile)).toThrow(SecurityViolation)
+        const results = crawler.collect(dotDotFile)
+        expect(results).toHaveLength(1)
+        expect(results[0].path).toBe('..foo')
+      } finally {
+        fs.rmSync(siblingDir, { recursive: true, force: true })
+      }
+    })
+
+    it('should ignore explicit non-regular entries and throw ENOENT for missing files inside root', () => {
+      const crawler = new UnifiedCrawler({ rootPath: tempDir, ignoreEngine })
+      const fakeFifo = path.join(tempDir, 'fifo')
+      fs.writeFileSync(fakeFifo, '')
+
+      vi.mocked(fs.lstatSync).mockReturnValueOnce({
+        isSymbolicLink: () => false,
+        isDirectory: () => false,
+        isFile: () => false,
+        size: 0,
+      } as fs.Stats)
+      expect(crawler.collect(fakeFifo)).toEqual([])
+
+      expect(() => crawler.collect(path.join(tempDir, 'missing.mdx'))).toThrow(
+        /ENOENT/
+      )
+    })
   })
 })
