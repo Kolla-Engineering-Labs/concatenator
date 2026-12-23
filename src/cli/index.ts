@@ -5,20 +5,15 @@
  */
 
 import { Command } from 'commander'
-import {
-  readFileSync,
-  writeFileSync,
-  statSync,
-  lstatSync,
-  existsSync,
-} from 'node:fs'
+import { readFileSync, writeFileSync, statSync, existsSync } from 'node:fs'
 import path, { join, resolve, dirname, relative, basename } from 'node:path'
 import {
   concatenate,
   deconcatenate,
   validateConcatenation,
 } from '../core/engine.js'
-import { prunePaths, findMinimumCommonRoot } from '../core/reconciler.js'
+import { prunePaths } from '../core/reconciler.js'
+import { resolveConcatTargets } from './target-resolver.js'
 import { isDirectoryTainted } from '../core/utils/fs-utils.js'
 import { createZipFromVirtualFiles } from '../drivers/zip-driver.js'
 import { logger } from '../lib/logger.js'
@@ -374,52 +369,15 @@ program
         const allFiles: FileWithMetadata[] = []
         let totalTokens = 0
 
-        const validTargets: Array<{ inputPath: string; isDir: boolean }> = []
-        for (const inputPath of remaining) {
-          let lstats: ReturnType<typeof lstatSync>
-          try {
-            lstats = lstatSync(inputPath)
-          } catch {
-            logger.warn(`Warning: Path ${inputPath} does not exist. Skipping.`)
-            continue
-          }
-
-          let isDir = lstats.isDirectory()
-          if (lstats.isSymbolicLink() && options.followSymlinks) {
-            try {
-              isDir = statSync(inputPath).isDirectory()
-            } catch {
-              logger.warn(
-                `Warning: Path ${inputPath} does not exist. Skipping.`
-              )
-              continue
-            }
-          }
-
-          validTargets.push({ inputPath, isDir })
+        const { targets, missingPaths } = resolveConcatTargets(
+          remaining,
+          options.followSymlinks
+        )
+        for (const missingPath of missingPaths) {
+          logger.warn(`Warning: Path ${missingPath} does not exist. Skipping.`)
         }
 
-        // Shared root preserves relative directory prefixes across multi-target runs
-        // (e.g. reference/security.mdx vs architecture/vfs-sandboxing.mdx) and avoids
-        // VFS basename collisions when passing a/index.ts and b/index.ts.
-        let sharedRoot = ''
-        if (validTargets.length > 1) {
-          const normalized = validTargets.map((t) =>
-            t.inputPath.replace(/\\/g, '/')
-          )
-          const rawCommon = findMinimumCommonRoot(normalized)
-          if (rawCommon) {
-            sharedRoot = resolve(
-              /^[a-zA-Z]:$/.test(rawCommon) ? `${rawCommon}/` : rawCommon
-            )
-          } else if (normalized.every((p) => p.startsWith('/'))) {
-            sharedRoot = '/'
-          }
-        }
-
-        for (const { inputPath, isDir } of validTargets) {
-          const baseDir = sharedRoot || (isDir ? inputPath : dirname(inputPath))
-
+        for (const { inputPath, baseDir } of targets) {
           const crawler = new UnifiedCrawler({
             rootPath: baseDir,
             ignoreEngine,
