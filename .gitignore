@@ -30,6 +30,7 @@ test-symlink-behavior/
 tests/symlink-test/
 tests/smoke-sandbox/
 scratch
+/.scratch/
 
 # Worker-specific ignore files (parallel testing)
 .concatenate-ignore-worker-*
